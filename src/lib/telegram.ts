@@ -50,6 +50,24 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export function inferBudgetPaymentType(
+  itemName: string,
+  categoryName?: string | null
+): "needs" | "wants" | "savings" | "investments" {
+  const inferred = inferTypeFromTextAndCategory(
+    itemName.toLowerCase(),
+    (categoryName || "").toLowerCase()
+  );
+  return inferred === "income" ? "needs" : inferred;
+}
+
+export function matchAccountFromText(
+  text: string,
+  accounts: AccountContext[]
+): AccountContext | null {
+  return findMatchingAccount(text.toLowerCase(), accounts);
+}
+
 function inferTypeFromTextAndCategory(
   textLower: string,
   categoryNameLower: string
@@ -251,6 +269,23 @@ export function getLocalTodayString(): string {
 }
 
 /**
+ * Returns local { year, month, dateStr } in the configured timezone.
+ */
+export function getLocalTodayParts(): {
+  year: number;
+  month: number;
+  dateStr: string;
+} {
+  const dateStr = getLocalTodayString();
+  const [yearStr, monthStr] = dateStr.split("-");
+  return {
+    year: Number(yearStr),
+    month: Number(monthStr),
+    dateStr,
+  };
+}
+
+/**
  * Sends a text message to a Telegram chat, optionally with inline keyboard buttons.
  */
 export async function sendTelegramMessage(
@@ -284,7 +319,10 @@ export async function sendTelegramMessage(
 export async function editTelegramMessage(
   chatId: string | number,
   messageId: number,
-  text: string
+  text: string,
+  replyMarkup?: {
+    inline_keyboard: Array<Array<{ text: string; callback_data: string }>>;
+  }
 ): Promise<void> {
   const token = getBotToken();
   const res = await fetch(`${TELEGRAM_API_BASE}/bot${token}/editMessageText`, {
@@ -295,6 +333,7 @@ export async function editTelegramMessage(
       message_id: messageId,
       text,
       parse_mode: "HTML",
+      ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
     }),
   });
 

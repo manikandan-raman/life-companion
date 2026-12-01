@@ -2,7 +2,16 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { z } from "zod";
 import { eq, and, asc } from "drizzle-orm";
-import { db, users, accounts, categories, subCategories, transactions } from "@/db";
+import {
+  db,
+  users,
+  accounts,
+  categories,
+  subCategories,
+  transactions,
+  monthlyBudgets,
+  budgetItems,
+} from "@/db";
 import {
   sendTelegramMessage,
   editTelegramMessage,
@@ -12,6 +21,9 @@ import {
   parseTransactionWithGemini,
   GeminiTransientError,
   getLocalTodayString,
+  getLocalTodayParts,
+  inferBudgetPaymentType,
+  matchAccountFromText,
   escapeTelegramHtml,
   type CategoryContext,
   type AccountContext,
@@ -125,12 +137,335 @@ async function loadUserFinanceContext(userId: string): Promise<{
   };
 }
 
+async function getOrCreateCurrentMonthBudget(
+  userId: string,
+  month: number,
+  year: number
+) {
+  let budget = await db.query.monthlyBudgets.findFirst({
+    where: and(
+      eq(monthlyBudgets.userId, userId),
+      eq(monthlyBudgets.month, month),
+      eq(monthlyBudgets.year, year)
+    ),
+  });
+
+  if (!budget) {
+    const [newBudget] = await db
+      .insert(monthlyBudgets)
+      .values({ userId, month, year })
+      .returning();
+    budget = newBudget;
+
+    const prevMonth = month === 1 ? 12 : month - 1;
+    const prevYear = month === 1 ? year - 1 : year;
+    const prevBudget = await db.query.monthlyBudgets.findFirst({
+      where: and(
+        eq(monthlyBudgets.userId, userId),
+        eq(monthlyBudgets.month, prevMonth),
+        eq(monthlyBudgets.year, prevYear)
+      ),
+    });
+
+    if (prevBudget) {
+      const recurringItems = await db.query.budgetItems.findMany({
+        where: and(
+          eq(budgetItems.budgetId, prevBudget.id),
+          eq(budgetItems.isRecurring, true)
+        ),
+      });
+
+      if (recurringItems.length > 0) {
+        await db.insert(budgetItems).values(
+          recurringItems.map((item) => ({
+            budgetId: budget!.id,
+            userId,
+            itemType: item.itemType,
+            categoryId: item.categoryId,
+            name: item.name,
+            amount: item.amount,
+            dueDay: item.dueDay,
+            isRecurring: true,
+            isPaid: false,
+            accountId: item.accountId,
+            notes: item.notes,
+          }))
+        );
+      }
+    }
+  }
+
+  return budget;
+}
+
+async function loadUnpaidBudgetPayments(userId: string) {
+  const { month, year } = getLocalTodayParts();
+  const budget = await getOrCreateCurrentMonthBudget(userId, month, year);
+
+  const items = await db.query.budgetItems.findMany({
+    where: and(
+      eq(budgetItems.budgetId, budget.id),
+      eq(budgetItems.userId, userId),
+      eq(budgetItems.itemType, "payment"),
+      eq(budgetItems.isPaid, false)
+    ),
+    with: {
+      category: true,
+      account: true,
+    },
+    orderBy: [asc(budgetItems.dueDay), asc(budgetItems.name)],
+  });
+
+  return { budget, items, month, year };
+}
+
+async function markBudgetItemPaid(params: {
+  userId: string;
+  itemId: string;
+  paidAmountOverride?: number;
+  accountIdOverride?: string | null;
+}) {
+  const existingItem = await db.query.budgetItems.findFirst({
+    where: and(
+      eq(budgetItems.id, params.itemId),
+      eq(budgetItems.userId, params.userId)
+    ),
+    with: {
+      budget: true,
+      category: true,
+      account: true,
+    },
+  });
+
+  if (!existingItem) {
+    return { status: "not_found" as const };
+  }
+  if (existingItem.itemType !== "payment") {
+    return { status: "not_payment" as const };
+  }
+  if (existingItem.isPaid) {
+    return { status: "already_paid" as const, item: existingItem };
+  }
+
+  const userAccounts = await db.query.accounts.findMany({
+    where: and(
+      eq(accounts.userId, params.userId),
+      eq(accounts.isArchived, false)
+    ),
+    orderBy: [asc(accounts.name)],
+  });
+
+  const resolvedAccount =
+    (params.accountIdOverride
+      ? userAccounts.find((a) => a.id === params.accountIdOverride)
+      : undefined) ||
+    (existingItem.accountId
+      ? userAccounts.find((a) => a.id === existingItem.accountId)
+      : undefined) ||
+    userAccounts.find((a) => a.isDefault) ||
+    userAccounts[0] ||
+    null;
+
+  const { dateStr, month, year } = getLocalTodayParts();
+  const budgetMeta = existingItem.budget as { month: number; year: number } | null;
+  const budgetMonth = budgetMeta?.month ?? month;
+  const budgetYear = budgetMeta?.year ?? year;
+
+  const rawAmount =
+    params.paidAmountOverride && params.paidAmountOverride > 0
+      ? params.paidAmountOverride
+      : parseFloat(String(existingItem.amount));
+  const paidAmount = Math.round(rawAmount * 100) / 100;
+  const txType = inferBudgetPaymentType(
+    existingItem.name,
+    existingItem.category?.name
+  );
+
+  const [newTransaction] = await db
+    .insert(transactions)
+    .values({
+      userId: params.userId,
+      type: txType,
+      accountId: resolvedAccount?.id || null,
+      categoryId: existingItem.categoryId,
+      amount: String(paidAmount),
+      description: existingItem.name,
+      notes: `Budget payment for ${budgetMonth}/${budgetYear} (via Telegram)`,
+      transactionDate: dateStr,
+    })
+    .returning();
+
+  await db
+    .update(budgetItems)
+    .set({
+      isPaid: true,
+      paidDate: dateStr,
+      paidAmount: String(paidAmount),
+      accountId: resolvedAccount?.id || null,
+      transactionId: newTransaction.id,
+      updatedAt: new Date(),
+    })
+    .where(eq(budgetItems.id, existingItem.id));
+
+  return {
+    status: "paid" as const,
+    item: existingItem,
+    paidAmount,
+    paidDate: dateStr,
+    txType,
+    accountName: resolvedAccount?.name || null,
+    categoryName: existingItem.category?.name || null,
+    budgetMonth,
+    budgetYear,
+  };
+}
+
+function formatBudgetPaidMessage(result: {
+  item: { id: string; name: string };
+  paidAmount: number;
+  paidDate: string;
+  txType: string;
+  accountName: string | null;
+  categoryName: string | null;
+}) {
+  const details = [
+    result.categoryName ? escapeTelegramHtml(result.categoryName) : null,
+    result.accountName ? escapeTelegramHtml(result.accountName) : null,
+    result.paidDate,
+  ]
+    .filter(Boolean)
+    .join(" • ");
+
+  return {
+    text: [
+      `✅ <b>Budget Paid:</b> ${escapeTelegramHtml(result.item.name)}`,
+      `   <b>₹${result.paidAmount.toLocaleString("en-IN")}</b> (${result.txType})${details ? ` • ${details}` : ""}`,
+    ].join("\n"),
+    replyMarkup: {
+      inline_keyboard: [
+        [
+          {
+            text: "🗑️ Undo Payment",
+            callback_data: `undo_pay:${result.item.id}`,
+          },
+        ],
+      ],
+    },
+  };
+}
+
+async function handlePayItemCallback(
+  callbackQuery: TelegramCallbackQuery,
+  userId: string
+): Promise<void> {
+  const data = callbackQuery.data || "";
+  const itemId = data.slice("pay_item:".length).trim();
+
+  if (!z.uuid().safeParse(itemId).success) {
+    await answerTelegramCallbackQuery(callbackQuery.id, "Invalid budget item");
+    return;
+  }
+
+  const result = await markBudgetItemPaid({ userId, itemId });
+
+  if (result.status === "not_found") {
+    await answerTelegramCallbackQuery(callbackQuery.id, "Budget item not found");
+    return;
+  }
+  if (result.status === "not_payment") {
+    await answerTelegramCallbackQuery(
+      callbackQuery.id,
+      "Only payment items can be marked paid"
+    );
+    return;
+  }
+  if (result.status === "already_paid") {
+    await answerTelegramCallbackQuery(callbackQuery.id, "Already marked as paid");
+    return;
+  }
+
+  await answerTelegramCallbackQuery(callbackQuery.id, "Marked as paid!");
+
+  const formatted = formatBudgetPaidMessage(result);
+  const message = callbackQuery.message;
+  if (message) {
+    await editTelegramMessage(
+      message.chat.id,
+      message.message_id,
+      formatted.text,
+      formatted.replyMarkup
+    );
+  }
+}
+
+async function handleUndoPayCallback(
+  callbackQuery: TelegramCallbackQuery,
+  userId: string
+): Promise<void> {
+  const data = callbackQuery.data || "";
+  const itemId = data.slice("undo_pay:".length).trim();
+
+  if (!z.uuid().safeParse(itemId).success) {
+    await answerTelegramCallbackQuery(callbackQuery.id, "Invalid budget item");
+    return;
+  }
+
+  const existingItem = await db.query.budgetItems.findFirst({
+    where: and(eq(budgetItems.id, itemId), eq(budgetItems.userId, userId)),
+  });
+
+  if (!existingItem) {
+    await answerTelegramCallbackQuery(callbackQuery.id, "Budget item not found");
+    return;
+  }
+
+  const linkedTxId = existingItem.transactionId;
+
+  await db
+    .update(budgetItems)
+    .set({
+      isPaid: false,
+      paidDate: null,
+      paidAmount: null,
+      transactionId: null,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(budgetItems.id, itemId), eq(budgetItems.userId, userId)));
+
+  if (linkedTxId) {
+    await db
+      .delete(transactions)
+      .where(and(eq(transactions.id, linkedTxId), eq(transactions.userId, userId)));
+  }
+
+  await answerTelegramCallbackQuery(callbackQuery.id, "Payment undone");
+
+  const message = callbackQuery.message;
+  if (message) {
+    await editTelegramMessage(
+      message.chat.id,
+      message.message_id,
+      `❌ <b>Undone</b> — Reverted <b>${escapeTelegramHtml(existingItem.name)}</b> to unpaid`
+    );
+  }
+}
+
 async function handleCallbackQuery(
   callbackQuery: TelegramCallbackQuery,
   userId: string
 ): Promise<void> {
   const data = callbackQuery.data || "";
   const message = callbackQuery.message;
+
+  if (data.startsWith("pay_item:")) {
+    await handlePayItemCallback(callbackQuery, userId);
+    return;
+  }
+
+  if (data.startsWith("undo_pay:")) {
+    await handleUndoPayCallback(callbackQuery, userId);
+    return;
+  }
 
   if (!data.startsWith("undo:")) {
     await answerTelegramCallbackQuery(callbackQuery.id, "Unknown action");
@@ -252,13 +587,112 @@ export async function POST(request: Request) {
           "• <code>450 petrol yesterday</code>",
           "• <code>50000 salary hdfc</code>",
           "",
-          "Commands: /accounts, /categories, /help",
+          "Mark a monthly budget payment as paid:",
+          "• <code>/pay</code> (pick from unpaid items)",
+          "• <code>/pay rent</code> or <code>/pay electricity 1850 hdfc</code>",
+          "• <code>mark rent paid</code>",
+          "",
+          "Commands: /pay, /accounts, /categories, /help",
         ].join("\n")
       );
       return NextResponse.json({ ok: true });
     }
 
     const context = await loadUserFinanceContext(user.id);
+
+    // Explicit budget payment completion:
+    // Matches "/pay", "/pay <query>", "mark <name> [as] paid", "complete budget <name>", "pay budget <name>"
+    const explicitBudgetMatch = text
+      ? text.match(/^\/pay(?:\s+(.+))?$/i) ||
+        text.match(/^(?:mark|set)\s+(.+?)\s+(?:as\s+)?(?:paid|completed|done)$/i) ||
+        text.match(/^(?:complete|pay)\s+budget\s+(.+)$/i)
+      : null;
+
+    if (explicitBudgetMatch) {
+      const queryRaw = (explicitBudgetMatch[1] || "").trim();
+      const { items: unpaidItems, month, year } = await loadUnpaidBudgetPayments(
+        user.id
+      );
+
+      if (unpaidItems.length === 0) {
+        await sendTelegramMessage(
+          chatId,
+          `🎉 All budget payments for <b>${month}/${year}</b> are already paid!`
+        );
+        return NextResponse.json({ ok: true });
+      }
+
+      if (!queryRaw) {
+        const keyboard = unpaidItems.slice(0, 15).map((item) => [
+          {
+            text: `✅ ${item.name} • ₹${Number(item.amount).toLocaleString("en-IN")}${item.dueDay ? ` (Due ${item.dueDay})` : ""}`,
+            callback_data: `pay_item:${item.id}`,
+          },
+        ]);
+        await sendTelegramMessage(
+          chatId,
+          `<b>Unpaid Budget Payments (${month}/${year})</b>\nTap an item to mark it paid:`,
+          { inline_keyboard: keyboard }
+        );
+        return NextResponse.json({ ok: true });
+      }
+
+      // Parse optional override amount and account from queryRaw
+      const amountMatch = queryRaw.match(/(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d{1,2})?)/i);
+      const overrideAmount = amountMatch ? parseFloat(amountMatch[1]) : undefined;
+      const matchedAccount = matchAccountFromText(queryRaw, context.accounts);
+      const cleanNameQuery = queryRaw
+        .replace(amountMatch?.[0] || "", "")
+        .replace(
+          matchedAccount ? new RegExp(`\\b${matchedAccount.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i") : /$^/,
+          ""
+        )
+        .replace(/\b(budget|bill|payment|paid|completed|done|via|from|upi)\b/gi, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+
+      const matchingItems = unpaidItems.filter((item) => {
+        const itemLower = item.name.toLowerCase();
+        if (!cleanNameQuery) return false;
+        if (itemLower.includes(cleanNameQuery) || cleanNameQuery.includes(itemLower)) {
+          return true;
+        }
+        const queryTokens = cleanNameQuery.split(/\s+/).filter((t) => t.length >= 3);
+        return queryTokens.some((t) => itemLower.includes(t));
+      });
+
+      if (matchingItems.length === 1) {
+        const result = await markBudgetItemPaid({
+          userId: user.id,
+          itemId: matchingItems[0].id,
+          paidAmountOverride: overrideAmount,
+          accountIdOverride: matchedAccount?.id,
+        });
+
+        if (result.status === "paid") {
+          const formatted = formatBudgetPaidMessage(result);
+          await sendTelegramMessage(chatId, formatted.text, formatted.replyMarkup);
+          return NextResponse.json({ ok: true });
+        }
+      }
+
+      const candidates = matchingItems.length > 0 ? matchingItems : unpaidItems;
+      const header =
+        matchingItems.length > 1
+          ? `Found <b>${matchingItems.length}</b> matching unpaid items — tap the one you paid:`
+          : `Couldn't uniquely match "<i>${escapeTelegramHtml(queryRaw)}</i>". Tap an unpaid item below:`;
+
+      await sendTelegramMessage(chatId, header, {
+        inline_keyboard: candidates.slice(0, 15).map((item) => [
+          {
+            text: `✅ ${item.name} • ₹${Number(item.amount).toLocaleString("en-IN")}`,
+            callback_data: `pay_item:${item.id}`,
+          },
+        ]),
+      });
+      return NextResponse.json({ ok: true });
+    }
 
     if (text === "/accounts") {
       const list = context.accounts.length
