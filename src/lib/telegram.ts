@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const TELEGRAM_API_BASE = "https://api.telegram.org";
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 
 export interface CategoryContext {
   id: string;
