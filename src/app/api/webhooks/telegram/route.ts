@@ -10,6 +10,7 @@ import {
   answerTelegramCallbackQuery,
   downloadTelegramFile,
   parseTransactionWithGemini,
+  GeminiTransientError,
   getLocalTodayString,
   escapeTelegramHtml,
   type CategoryContext,
@@ -409,7 +410,11 @@ export async function POST(request: Request) {
       },
     ]);
 
-    await sendTelegramMessage(chatId, lines.join("\n\n"), {
+    const replyBody = parsed.usedFallback
+      ? `${lines.join("\n\n")}\n\n<i>⚡ Logged via quick parser (Gemini AI busy)</i>`
+      : lines.join("\n\n");
+
+    await sendTelegramMessage(chatId, replyBody, {
       inline_keyboard: undoButtons,
     });
 
@@ -418,10 +423,11 @@ export async function POST(request: Request) {
     console.error("Telegram webhook error:", error);
     if (verifiedChatId) {
       try {
-        await sendTelegramMessage(
-          verifiedChatId,
-          "⚠️ Failed to process that message. Please check server logs or try again."
-        );
+        const msg =
+          error instanceof GeminiTransientError
+            ? "⚠️ Gemini AI is temporarily busy (high demand). Please try again in a few seconds, or send as text (e.g. <code>48 medicines</code>)."
+            : "⚠️ Failed to process that message. Please check server logs or try again.";
+        await sendTelegramMessage(verifiedChatId, msg);
       } catch {
         // Ignore secondary notification errors
       }

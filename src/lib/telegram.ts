@@ -38,6 +38,197 @@ const geminiParseResponseSchema = z.object({
 
 export type ParsedTelegramTransaction = z.infer<typeof parsedItemSchema>;
 
+export class GeminiTransientError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function inferTypeFromTextAndCategory(
+  textLower: string,
+  categoryNameLower: string
+): ParsedTelegramTransaction["type"] {
+  if (
+    categoryNameLower.includes("salary") ||
+    categoryNameLower.includes("income") ||
+    /\b(salary|bonus|refund|cashback|dividend|received)\b/.test(textLower)
+  ) {
+    return "income";
+  }
+  if (
+    categoryNameLower.includes("investment") ||
+    /\b(sip|mutual fund|stock|equity|gold|nps|crypto)\b/.test(textLower)
+  ) {
+    return "investments";
+  }
+  if (
+    categoryNameLower.includes("saving") ||
+    /\b(emergency fund|fd|fixed deposit|rd|ppf)\b/.test(textLower)
+  ) {
+    return "savings";
+  }
+  if (
+    categoryNameLower.includes("dining") ||
+    categoryNameLower.includes("entertainment") ||
+    categoryNameLower.includes("shopping") ||
+    categoryNameLower.includes("personal care") ||
+    categoryNameLower.includes("travel") ||
+    categoryNameLower.includes("hobbies") ||
+    categoryNameLower.includes("festival") ||
+    /\b(swiggy|zomato|coffee|cafe|movie|pizza|burger|dinner|lunch|gift|salon)\b/.test(
+      textLower
+    )
+  ) {
+    return "wants";
+  }
+  return "needs";
+}
+
+function findMatchingAccount(
+  clauseLower: string,
+  accounts: AccountContext[]
+): AccountContext | null {
+  for (const acc of accounts) {
+    const accLower = acc.name.toLowerCase();
+    const tokens = accLower.split(/[\s\-_/]+/).filter((t) => t.length >= 3);
+    if (
+      clauseLower.includes(accLower) ||
+      tokens.some((t) => new RegExp(`\\b${t}\\b`).test(clauseLower))
+    ) {
+      return acc;
+    }
+  }
+  if (/\bupi\b/.test(clauseLower)) {
+    const bankAcc = accounts.find((a) => a.type === "bank");
+    if (bankAcc) return bankAcc;
+  }
+  return accounts.find((a) => a.isDefault) || accounts[0] || null;
+}
+
+const KEYWORD_SYNONYMS: Record<string, string[]> = {
+  vegetables: ["apple", "apples", "banana", "bananas", "mango", "mangoes", "fruit", "fruits", "orange", "grapes", "papaya", "tomato", "onion", "potato", "veggie", "veggies"],
+  medicines: ["medicine", "medicines", "tablet", "tablets", "pharmacy", "syrup", "medical"],
+  petrol: ["petrol", "diesel", "fuel", "gas"],
+  public_transport: ["auto", "metro", "bus", "cab", "uber", "ola", "rapido"],
+  food_delivery: ["swiggy", "zomato"],
+  dairy: ["milk", "curd", "paneer", "butter", "cheese", "dairy"],
+  bakery: ["bread", "cake", "bun", "bakery"],
+  snacks: ["snack", "snacks", "chips", "biscuit", "cookies"],
+};
+
+function findMatchingCategory(
+  clauseLower: string,
+  categories: CategoryContext[]
+): { category: CategoryContext; subCategory: { id: string; name: string } | null } {
+  let bestScore = 0;
+  let bestCat = categories[0];
+  let bestSub: { id: string; name: string } | null = null;
+
+  const words = clauseLower.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+
+  for (const cat of categories) {
+    const catLower = cat.name.toLowerCase();
+    let catScore = 0;
+    for (const word of words) {
+      if (catLower.includes(word)) catScore += 2;
+    }
+    if (catScore > bestScore) {
+      bestScore = catScore;
+      bestCat = cat;
+      bestSub = null;
+    }
+
+    for (const sub of cat.subCategories) {
+      const subLower = sub.name.toLowerCase();
+      let subScore = 0;
+      for (const word of words) {
+        if (subLower.includes(word)) subScore += 4;
+      }
+      for (const [, synWords] of Object.entries(KEYWORD_SYNONYMS)) {
+        if (
+          words.some((w) => synWords.includes(w)) &&
+          synWords.some((sw) => subLower.includes(sw))
+        ) {
+          subScore += 3;
+        }
+      }
+      if (subScore > bestScore) {
+        bestScore = subScore;
+        bestCat = cat;
+        bestSub = sub;
+      }
+    }
+  }
+
+  return { category: bestCat, subCategory: bestSub };
+}
+
+/**
+ * Deterministic fallback parser for simple text messages (e.g. "48 medicines", "120 apples cash")
+ * used automatically when Gemini returns a transient 503/429 error.
+ */
+export function parseSimpleTextFallback(params: {
+  text: string;
+  categories: CategoryContext[];
+  accounts: AccountContext[];
+}): ParsedTelegramTransaction[] {
+  if (params.categories.length === 0) return [];
+
+  const today = getLocalTodayString();
+  const clauses = params.text
+    .split(/,|\band\b/i)
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+  const sharedAccount = findMatchingAccount(
+    params.text.toLowerCase(),
+    params.accounts
+  );
+
+  const items: ParsedTelegramTransaction[] = [];
+
+  for (const clause of clauses) {
+    const amountMatch = clause.match(/(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d{1,2})?)/i);
+    if (!amountMatch) continue;
+
+    const amount = parseFloat(amountMatch[1]);
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+
+    const clauseLower = clause.toLowerCase();
+    const account =
+      findMatchingAccount(clauseLower, params.accounts) || sharedAccount;
+    const { category, subCategory } = findMatchingCategory(
+      clauseLower,
+      params.categories
+    );
+
+    const cleanedDesc = clause
+      .replace(amountMatch[0], "")
+      .replace(/\b(rs|inr|rupees|via|from|on|paid|spent|bought|for|yesterday|today)\b/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    items.push({
+      type: inferTypeFromTextAndCategory(clauseLower, category.name.toLowerCase()),
+      amount,
+      description: cleanedDesc || subCategory?.name || category.name,
+      notes: "Logged via Telegram (quick fallback)",
+      categoryId: category.id,
+      subCategoryId: subCategory?.id || null,
+      accountId: account?.id || null,
+      transactionDate: today,
+    });
+  }
+
+  return items;
+}
+
 function getBotToken(): string {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) {
@@ -229,13 +420,22 @@ export async function parseTransactionWithGemini(params: {
   audio?: { buffer: Buffer; mimeType: string };
   categories: CategoryContext[];
   accounts: AccountContext[];
-}): Promise<{ items: ParsedTelegramTransaction[]; error?: string | null }> {
+}): Promise<{
+  items: ParsedTelegramTransaction[];
+  error?: string | null;
+  usedFallback?: boolean;
+}> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is not configured");
   }
 
-  const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+  const primaryModel = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim();
+  const modelsToTry = fallbackModel && fallbackModel !== primaryModel
+    ? [primaryModel, fallbackModel]
+    : [primaryModel];
+
   const today = getLocalTodayString();
   const defaultAccount =
     params.accounts.find((a) => a.isDefault) || params.accounts[0] || null;
@@ -302,43 +502,82 @@ Return ONLY valid JSON matching:
     });
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  let lastError: Error | null = null;
 
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts }],
-      generationConfig: {
-        temperature: 0.1,
-        responseMimeType: "application/json",
-      },
-    }),
-  });
+  for (const model of modelsToTry) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  if (!res.ok) {
-    const errBody = await res.text();
-    throw new Error(`Gemini API error (${res.status}): ${errBody}`);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json",
+          },
+        }),
+      });
+
+      if (res.ok) {
+        const payload = (await res.json()) as {
+          candidates?: Array<{
+            content?: {
+              parts?: Array<{ text?: string }>;
+            };
+          }>;
+        };
+
+        const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          throw new Error("Gemini returned an empty response");
+        }
+
+        const parsedJson = JSON.parse(rawText);
+        const validated = geminiParseResponseSchema.parse(parsedJson);
+
+        return {
+          items: validated.items,
+          error: validated.error,
+          usedFallback: false,
+        };
+      }
+
+      const errBody = await res.text();
+      const isTransient = res.status === 429 || res.status >= 500;
+      lastError = isTransient
+        ? new GeminiTransientError(
+            res.status,
+            `Gemini API error (${res.status}): ${errBody}`
+          )
+        : new Error(`Gemini API error (${res.status}): ${errBody}`);
+
+      if (!isTransient) {
+        throw lastError;
+      }
+
+      if (attempt === 0) {
+        await sleep(800);
+      }
+    }
   }
 
-  const payload = (await res.json()) as {
-    candidates?: Array<{
-      content?: {
-        parts?: Array<{ text?: string }>;
+  // If Gemini is temporarily overloaded (503/429), fall back to local text parser
+  if (params.text && lastError instanceof GeminiTransientError) {
+    const fallbackItems = parseSimpleTextFallback({
+      text: params.text,
+      categories: params.categories,
+      accounts: params.accounts,
+    });
+    if (fallbackItems.length > 0) {
+      return {
+        items: fallbackItems,
+        error: null,
+        usedFallback: true,
       };
-    }>;
-  };
-
-  const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) {
-    throw new Error("Gemini returned an empty response");
+    }
   }
 
-  const parsedJson = JSON.parse(rawText);
-  const validated = geminiParseResponseSchema.parse(parsedJson);
-
-  return {
-    items: validated.items,
-    error: validated.error,
-  };
+  throw lastError || new Error("Gemini request failed");
 }
