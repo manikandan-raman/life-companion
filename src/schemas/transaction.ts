@@ -5,6 +5,12 @@ export const transactionTypeSchema = z.enum(
   { message: "Invalid transaction type" }
 );
 
+const optionalUuidSchema = (message: string) =>
+  z.preprocess(
+    (val) => (val === "" ? null : val),
+    z.string().uuid(message).optional().nullable()
+  );
+
 export const transactionSchema = z.object({
   type: transactionTypeSchema,
   amount: z
@@ -22,8 +28,8 @@ export const transactionSchema = z.object({
     .optional()
     .nullable(),
   categoryId: z.string().uuid("Invalid category"),
-  subCategoryId: z.string().uuid("Invalid sub-category").optional().nullable(),
-  accountId: z.string().uuid("Invalid account").optional().nullable(),
+  subCategoryId: optionalUuidSchema("Invalid sub-category"),
+  accountId: optionalUuidSchema("Invalid account"),
   transactionDate: z.coerce.date({
     message: "Invalid date",
   }),

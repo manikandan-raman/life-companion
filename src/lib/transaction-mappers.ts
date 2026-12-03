@@ -1,14 +1,20 @@
-import type { GroupedTransaction } from "@/hooks/use-transactions";
+import type { GroupedTransaction, SummaryData } from "@/hooks/use-transactions";
 import type { TransactionWithRelations, TransactionType } from "@/types";
 
+type MappableTransaction =
+  | GroupedTransaction
+  | SummaryData["recentTransactions"][number];
+
 /**
- * Convert a server-grouped transaction (lightweight shape returned by the
- * grouped/summary endpoints) into the full `TransactionWithRelations` shape
- * expected by `TransactionCard`.
+ * Convert a lightweight transaction returned by the grouped or summary
+ * endpoints into the full `TransactionWithRelations` shape expected by
+ * `TransactionCard` and `EditTransactionDialog`.
  */
 export function mapToTransactionWithRelations(
-  t: GroupedTransaction,
+  t: MappableTransaction,
 ): TransactionWithRelations {
+  const tags = "tags" in t && Array.isArray(t.tags) ? t.tags : [];
+
   return {
     id: t.id,
     userId: "",
@@ -64,7 +70,7 @@ export function mapToTransactionWithRelations(
           updatedAt: new Date(),
         }
       : null,
-    tags: t.tags.map((tag) => ({
+    tags: tags.map((tag) => ({
       id: tag.id,
       userId: "",
       name: tag.name,

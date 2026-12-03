@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { TransactionCard } from "@/components/finance/transaction-card";
+import { EditTransactionDialog } from "@/components/finance/edit-transaction-dialog";
 import { MonthPicker } from "@/components/finance/month-picker";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -30,10 +31,12 @@ import {
 import { useGroupedTransactions } from "@/hooks/use-transactions";
 import { mapToTransactionWithRelations } from "@/lib/transaction-mappers";
 import { cn } from "@/lib/utils";
-import type { TransactionType } from "@/types";
+import type { TransactionType, TransactionWithRelations } from "@/types";
 
 export function TransactionsClient() {
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [editingTransaction, setEditingTransaction] =
+    useState<TransactionWithRelations | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [transactionType, setTransactionType] = useState<
@@ -323,20 +326,24 @@ export function TransactionsClient() {
               >
                 {/* Transaction Cards */}
                 <div className="space-y-2">
-                  {transactions.map((transaction, index) => (
-                    <div
-                      key={transaction.id}
-                      style={{
-                        animation: `slideUp 0.3s ease-out ${
-                          groupIndex * 0.05 + index * 0.03
-                        }s both`,
-                      }}
-                    >
-                      <TransactionCard
-                        transaction={mapToTransactionWithRelations(transaction)}
-                      />
-                    </div>
-                  ))}
+                  {transactions.map((transaction, index) => {
+                    const mapped = mapToTransactionWithRelations(transaction);
+                    return (
+                      <div
+                        key={transaction.id}
+                        style={{
+                          animation: `slideUp 0.3s ease-out ${
+                            groupIndex * 0.05 + index * 0.03
+                          }s both`,
+                        }}
+                      >
+                        <TransactionCard
+                          transaction={mapped}
+                          onClick={() => setEditingTransaction(mapped)}
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             ))}
@@ -353,6 +360,12 @@ export function TransactionsClient() {
           </Button>
         </Link>
       </div>
+
+      <EditTransactionDialog
+        transaction={editingTransaction}
+        open={!!editingTransaction}
+        onOpenChange={(open) => !open && setEditingTransaction(null)}
+      />
     </div>
   );
 }

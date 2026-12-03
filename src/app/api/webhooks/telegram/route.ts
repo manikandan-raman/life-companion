@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { z } from "zod";
-import { eq, and, asc } from "drizzle-orm";
+import { eq, and, asc, or, isNull } from "drizzle-orm";
 import {
   db,
   users,
@@ -24,6 +24,7 @@ import {
   getLocalTodayParts,
   inferBudgetPaymentType,
   matchAccountFromText,
+  resolveCategoryAndSubCategory,
   escapeTelegramHtml,
   type CategoryContext,
   type AccountContext,
@@ -103,18 +104,24 @@ async function loadUserFinanceContext(userId: string): Promise<{
     db.query.categories.findMany({
       where: and(
         eq(categories.userId, userId),
-        eq(categories.isArchived, false)
+        or(eq(categories.isArchived, false), isNull(categories.isArchived))
       ),
       with: {
         subCategories: {
-          where: eq(subCategories.isArchived, false),
+          where: or(
+            eq(subCategories.isArchived, false),
+            isNull(subCategories.isArchived)
+          ),
           orderBy: [asc(subCategories.sortOrder), asc(subCategories.name)],
         },
       },
       orderBy: [asc(categories.sortOrder), asc(categories.name)],
     }),
     db.query.accounts.findMany({
-      where: and(eq(accounts.userId, userId), eq(accounts.isArchived, false)),
+      where: and(
+        eq(accounts.userId, userId),
+        or(eq(accounts.isArchived, false), isNull(accounts.isArchived))
+      ),
       orderBy: [asc(accounts.name)],
     }),
   ]);
@@ -281,6 +288,32 @@ async function markBudgetItemPaid(params: {
     existingItem.category?.name
   );
 
+  let resolvedSubCategory: { id: string; name: string } | null = null;
+  if (existingItem.categoryId) {
+    const categorySubs = await db.query.subCategories.findMany({
+      where: and(
+        eq(subCategories.userId, params.userId),
+        eq(subCategories.categoryId, existingItem.categoryId),
+        or(eq(subCategories.isArchived, false), isNull(subCategories.isArchived))
+      ),
+      orderBy: [asc(subCategories.sortOrder), asc(subCategories.name)],
+    });
+    if (categorySubs.length > 0) {
+      const resolved = resolveCategoryAndSubCategory({
+        categoryId: existingItem.categoryId,
+        textHint: [existingItem.name, existingItem.notes].filter(Boolean).join(" "),
+        categories: [
+          {
+            id: existingItem.categoryId,
+            name: existingItem.category?.name || "",
+            subCategories: categorySubs.map((s) => ({ id: s.id, name: s.name })),
+          },
+        ],
+      });
+      resolvedSubCategory = resolved.subCategory;
+    }
+  }
+
   const [newTransaction] = await db
     .insert(transactions)
     .values({
@@ -288,6 +321,7 @@ async function markBudgetItemPaid(params: {
       type: txType,
       accountId: resolvedAccount?.id || null,
       categoryId: existingItem.categoryId,
+      subCategoryId: resolvedSubCategory?.id || null,
       amount: String(paidAmount),
       description: existingItem.name,
       notes: `Budget payment for ${budgetMonth}/${budgetYear} (via Telegram)`,
@@ -757,12 +791,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
-    // Build lookup maps to strictly validate IDs against user's own DB data
-    const categoryMap = new Map(context.categories.map((c) => [c.id, c]));
+    // Build lookup map to strictly validate account IDs against user's own DB data
     const accountMap = new Map(context.accounts.map((a) => [a.id, a]));
     const defaultAccount =
       context.accounts.find((a) => a.isDefault) || context.accounts[0] || null;
-    const fallbackCategory = context.categories[0];
     const today = getLocalTodayString();
 
     const createdRows: Array<{
@@ -777,12 +809,15 @@ export async function POST(request: Request) {
     }> = [];
 
     for (const item of parsed.items) {
-      const validCategory =
-        (item.categoryId ? categoryMap.get(item.categoryId) : undefined) ||
-        fallbackCategory;
-      const validSubCategory = item.subCategoryId
-        ? validCategory.subCategories.find((s) => s.id === item.subCategoryId) || null
-        : null;
+      const { category: validCategory, subCategory: validSubCategory } =
+        resolveCategoryAndSubCategory({
+          categoryId: item.categoryId,
+          subCategoryId: item.subCategoryId,
+          textHint: [item.description, item.notes, text]
+            .filter(Boolean)
+            .join(" "),
+          categories: context.categories,
+        });
       const validAccount = item.accountId
         ? accountMap.get(item.accountId) || defaultAccount
         : defaultAccount;

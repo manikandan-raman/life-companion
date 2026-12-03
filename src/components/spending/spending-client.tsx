@@ -15,6 +15,7 @@ import { DonutChart } from "@tremor/react";
 import { Header } from "@/components/layout/header";
 import { MonthPicker } from "@/components/finance/month-picker";
 import { TransactionCard } from "@/components/finance/transaction-card";
+import { EditTransactionDialog } from "@/components/finance/edit-transaction-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -36,6 +37,7 @@ import { mapToTransactionWithRelations } from "@/lib/transaction-mappers";
 import { CHART_COLORS, CHART_COLORS_HEX, ENTITY_COLORS } from "@/lib/colors";
 import { iconMap } from "@/lib/icons";
 import { cn } from "@/lib/utils";
+import type { TransactionWithRelations } from "@/types";
 
 const formatINR = (value: number) =>
   new Intl.NumberFormat("en-IN", {
@@ -83,6 +85,8 @@ function CustomTooltip({ payload, active, colorMap }: CustomTooltipProps) {
 
 export function SpendingClient() {
   const searchParams = useSearchParams();
+  const [editingTransaction, setEditingTransaction] =
+    useState<TransactionWithRelations | null>(null);
 
   // Seed the month from URL (?month=1-12&year=YYYY), fall back to current month
   const initialDate = useMemo(() => {
@@ -265,6 +269,7 @@ export function SpendingClient() {
                   color={CHART_COLORS_HEX[index % CHART_COLORS_HEX.length]}
                   startDate={startDate}
                   endDate={endDate}
+                  onEditTransaction={setEditingTransaction}
                 />
               ))}
             </div>
@@ -273,6 +278,12 @@ export function SpendingClient() {
 
         <div className="h-4" />
       </div>
+
+      <EditTransactionDialog
+        transaction={editingTransaction}
+        open={!!editingTransaction}
+        onOpenChange={(open) => !open && setEditingTransaction(null)}
+      />
     </div>
   );
 }
@@ -282,6 +293,7 @@ interface CategorySectionProps {
   color: string;
   startDate: Date;
   endDate: Date;
+  onEditTransaction: (transaction: TransactionWithRelations) => void;
 }
 
 function CategorySection({
@@ -289,6 +301,7 @@ function CategorySection({
   color,
   startDate,
   endDate,
+  onEditTransaction,
 }: CategorySectionProps) {
   const [open, setOpen] = useState(false);
   const isUncategorized = category.id === "uncategorized";
@@ -369,6 +382,7 @@ function CategorySection({
               categoryAmount={category.amount}
               transactions={transactions}
               isLoading={isLoading}
+              onEditTransaction={onEditTransaction}
             />
           ))}
         </div>
@@ -382,6 +396,7 @@ interface SubCategoryRowProps {
   categoryAmount: number;
   transactions: GroupedTransaction[];
   isLoading: boolean;
+  onEditTransaction: (transaction: TransactionWithRelations) => void;
 }
 
 function SubCategoryRow({
@@ -389,6 +404,7 @@ function SubCategoryRow({
   categoryAmount,
   transactions,
   isLoading,
+  onEditTransaction,
 }: SubCategoryRowProps) {
   const [open, setOpen] = useState(false);
   const isOther = sub.id.endsWith("-other");
@@ -432,12 +448,16 @@ function SubCategoryRow({
               No transactions found
             </p>
           ) : (
-            subTransactions.map((t) => (
-              <TransactionCard
-                key={t.id}
-                transaction={mapToTransactionWithRelations(t)}
-              />
-            ))
+            subTransactions.map((t) => {
+              const mapped = mapToTransactionWithRelations(t);
+              return (
+                <TransactionCard
+                  key={t.id}
+                  transaction={mapped}
+                  onClick={() => onEditTransaction(mapped)}
+                />
+              );
+            })
           )}
         </div>
       </CollapsibleContent>

@@ -160,6 +160,14 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     }
     if (data.categoryId !== undefined) {
       updateData.categoryId = data.categoryId;
+      // Clear stale subCategoryId if category changed and subCategoryId wasn't explicitly updated
+      if (
+        data.subCategoryId === undefined &&
+        data.categoryId !== existingTransaction.categoryId &&
+        existingTransaction.subCategoryId
+      ) {
+        updateData.subCategoryId = null;
+      }
     }
     if (data.subCategoryId !== undefined) {
       updateData.subCategoryId = data.subCategoryId || null;

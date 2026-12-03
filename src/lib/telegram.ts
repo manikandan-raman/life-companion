@@ -130,30 +130,69 @@ function findMatchingAccount(
 }
 
 const KEYWORD_SYNONYMS: Record<string, string[]> = {
-  vegetables: ["apple", "apples", "banana", "bananas", "mango", "mangoes", "fruit", "fruits", "orange", "grapes", "papaya", "tomato", "onion", "potato", "veggie", "veggies"],
-  medicines: ["medicine", "medicines", "tablet", "tablets", "pharmacy", "syrup", "medical"],
-  petrol: ["petrol", "diesel", "fuel", "gas"],
-  public_transport: ["auto", "metro", "bus", "cab", "uber", "ola", "rapido"],
-  food_delivery: ["swiggy", "zomato"],
-  dairy: ["milk", "curd", "paneer", "butter", "cheese", "dairy"],
-  bakery: ["bread", "cake", "bun", "bakery"],
-  snacks: ["snack", "snacks", "chips", "biscuit", "cookies"],
+  vegetables: ["apple", "apples", "banana", "bananas", "mango", "mangoes", "fruit", "fruits", "orange", "grapes", "papaya", "tomato", "tomatoes", "onion", "onions", "potato", "potatoes", "veggie", "veggies", "vegetable", "vegetables", "spinach", "carrot"],
+  groceries: ["grocery", "groceries", "rice", "dal", "atta", "flour", "oil", "sugar", "salt", "spices", "masala", "staples", "dmart", "bigbasket", "blinkit", "zepto", "instamart"],
+  dairy: ["milk", "curd", "yogurt", "paneer", "butter", "cheese", "ghee", "dairy"],
+  meat_fish: ["chicken", "mutton", "fish", "prawns", "egg", "eggs", "meat", "seafood"],
+  bakery: ["bread", "cake", "bun", "pastry", "bakery", "croissant"],
+  tender_coconut: ["coconut", "nariyal", "elaneer"],
+  snacks: ["snack", "snacks", "chips", "biscuit", "biscuits", "cookies", "namkeen", "samosa", "chaat"],
+  electricity: ["electricity", "power", "bescom", "eb", "current"],
+  water: ["water", "tanker", "bisleri", "can"],
+  gas_cylinder: ["gas", "cylinder", "lpg", "indane", "bharatgas", "hp"],
+  internet: ["internet", "wifi", "broadband", "fiber", "fibernet", "airtel", "jiofiber", "act"],
+  dth_cable: ["dth", "cable", "tv", "tataplay", "tatasky", "dish"],
+  mobile_recharge: ["recharge", "mobile", "prepaid", "postpaid", "sim"],
+  rent: ["rent", "house", "flat", "pg"],
+  petrol: ["petrol", "diesel", "fuel", "cng", "shell", "hpcl", "bpcl", "indianoil"],
+  public_transport: ["auto", "metro", "bus", "cab", "uber", "ola", "rapido", "rickshaw", "train", "irctc"],
+  medicines: ["medicine", "medicines", "tablet", "tablets", "pharmacy", "syrup", "medical", "apollo", "medplus", "pharmeasy"],
+  doctor: ["doctor", "clinic", "consultation", "checkup", "dentist", "opd"],
+  lab_tests: ["lab", "blood", "scan", "xray", "mri", "test", "diagnostic", "thyrocare"],
+  restaurants: ["restaurant", "dining", "dinner", "lunch", "breakfast", "brunch", "hotel", "biryani", "dosa", "idli", "thali"],
+  food_delivery: ["swiggy", "zomato", "delivery"],
+  cafe: ["coffee", "cafe", "tea", "chai", "starbucks", "ccd", "latte", "espresso"],
+  fast_food: ["pizza", "burger", "fries", "kfc", "mcdonalds", "dominos", "subway", "momos"],
+  movies: ["movie", "movies", "cinema", "pvr", "inox", "bookmyshow", "theatre"],
+  ott: ["netflix", "prime", "hotstar", "spotify", "youtube", "ott", "subscription"],
+  clothes: ["clothes", "shirt", "tshirt", "jeans", "trousers", "dress", "saree", "kurta", "myntra", "ajio", "zudio"],
+  footwear: ["shoes", "sandals", "slippers", "footwear", "sneakers"],
+  electronics: ["electronics", "phone", "laptop", "charger", "earphones", "headphone", "amazon", "flipkart"],
+  salon: ["salon", "haircut", "spa", "barber", "grooming", "parlour"],
+  gym: ["gym", "fitness", "workout", "cult"],
+  flights: ["flight", "flights", "indigo", "air", "airline"],
+  hotels: ["stay", "resort", "airbnb", "oyo", "lodge"],
+  fixed_deposit: ["fd", "fixed"],
+  recurring_deposit: ["rd", "recurring"],
+  mutual_funds: ["sip", "mutual", "mf", "elss", "nifty", "index"],
+  stocks: ["stock", "stocks", "equity", "zerodha", "groww", "shares"],
+  gold: ["gold", "sgb", "jewellery"],
+  monthly_salary: ["salary", "payroll", "stipend"],
+  credit_card_bill: ["cred", "card"],
+  maid: ["maid", "bai", "househelp"],
+  cook: ["cook", "chef"],
 };
 
 function findMatchingCategory(
   clauseLower: string,
   categories: CategoryContext[]
-): { category: CategoryContext; subCategory: { id: string; name: string } | null } {
+): {
+  category: CategoryContext;
+  subCategory: { id: string; name: string } | null;
+  score: number;
+} {
   let bestScore = 0;
   let bestCat = categories[0];
   let bestSub: { id: string; name: string } | null = null;
 
-  const words = clauseLower.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  const allTokens = clauseLower.split(/[^a-z0-9]+/).filter(Boolean);
+  const longWords = allTokens.filter((w) => w.length >= 3);
+  const shortExactTokens = allTokens.filter((w) => w.length >= 2);
 
   for (const cat of categories) {
     const catLower = cat.name.toLowerCase();
     let catScore = 0;
-    for (const word of words) {
+    for (const word of longWords) {
       if (catLower.includes(word)) catScore += 2;
     }
     if (catScore > bestScore) {
@@ -164,18 +203,27 @@ function findMatchingCategory(
 
     for (const sub of cat.subCategories) {
       const subLower = sub.name.toLowerCase();
+      const subTokens = subLower.split(/[^a-z0-9]+/).filter(Boolean);
       let subScore = 0;
-      for (const word of words) {
+
+      for (const word of longWords) {
         if (subLower.includes(word)) subScore += 4;
       }
+      for (const token of shortExactTokens) {
+        if (subTokens.includes(token)) subScore += 4;
+      }
       for (const [, synWords] of Object.entries(KEYWORD_SYNONYMS)) {
-        if (
-          words.some((w) => synWords.includes(w)) &&
-          synWords.some((sw) => subLower.includes(sw))
-        ) {
+        const clauseMatchesSyn = shortExactTokens.some((w) => synWords.includes(w));
+        if (!clauseMatchesSyn) continue;
+
+        const subMatchesSyn = synWords.some((sw) =>
+          sw.length >= 3 ? subLower.includes(sw) : subTokens.includes(sw)
+        );
+        if (subMatchesSyn) {
           subScore += 3;
         }
       }
+
       if (subScore > bestScore) {
         bestScore = subScore;
         bestCat = cat;
@@ -184,7 +232,95 @@ function findMatchingCategory(
     }
   }
 
-  return { category: bestCat, subCategory: bestSub };
+  return { category: bestCat, subCategory: bestSub, score: bestScore };
+}
+
+/**
+ * Resolves a valid category and subCategory from Gemini/fallback IDs (or names),
+ * preventing silent drops when Gemini mismatches parent/child IDs or omits subCategoryId.
+ */
+export function resolveCategoryAndSubCategory(params: {
+  categoryId?: string | null;
+  subCategoryId?: string | null;
+  textHint?: string | null;
+  categories: CategoryContext[];
+}): {
+  category: CategoryContext;
+  subCategory: { id: string; name: string } | null;
+} {
+  const categoryById = new Map(params.categories.map((c) => [c.id, c]));
+  const categoryByName = new Map(
+    params.categories.map((c) => [c.name.trim().toLowerCase(), c])
+  );
+
+  const subById = new Map<
+    string,
+    { category: CategoryContext; subCategory: { id: string; name: string } }
+  >();
+  const subByName = new Map<
+    string,
+    { category: CategoryContext; subCategory: { id: string; name: string } }
+  >();
+
+  for (const cat of params.categories) {
+    for (const sub of cat.subCategories) {
+      subById.set(sub.id, { category: cat, subCategory: sub });
+      const key = sub.name.trim().toLowerCase();
+      if (!subByName.has(key)) {
+        subByName.set(key, { category: cat, subCategory: sub });
+      }
+    }
+  }
+
+  const rawCat = params.categoryId?.trim() || null;
+  const rawSub = params.subCategoryId?.trim() || null;
+
+  let matchedCat: CategoryContext | undefined = rawCat
+    ? categoryById.get(rawCat) || categoryByName.get(rawCat.toLowerCase())
+    : undefined;
+
+  let matchedSub: { id: string; name: string } | null = null;
+
+  if (rawSub && rawSub.toLowerCase() !== "null") {
+    if (matchedCat) {
+      matchedSub =
+        matchedCat.subCategories.find(
+          (s) => s.id === rawSub || s.name.trim().toLowerCase() === rawSub.toLowerCase()
+        ) || null;
+    }
+
+    // If Gemini sent a valid subCategoryId belonging to another category (or categoryId was invalid),
+    // trust the subCategory and align the parent category so subCategoryId isn't dropped.
+    if (!matchedSub) {
+      const globalMatch =
+        subById.get(rawSub) || subByName.get(rawSub.toLowerCase());
+      if (globalMatch) {
+        matchedCat = globalMatch.category;
+        matchedSub = globalMatch.subCategory;
+      }
+    }
+  }
+
+  const hint = params.textHint?.trim().toLowerCase();
+  if (!matchedSub && hint) {
+    if (matchedCat && matchedCat.subCategories.length > 0) {
+      const withinCat = findMatchingCategory(hint, [matchedCat]);
+      if (withinCat.subCategory && withinCat.score > 0) {
+        matchedSub = withinCat.subCategory;
+      }
+    } else if (!matchedCat) {
+      const globalTextMatch = findMatchingCategory(hint, params.categories);
+      if (globalTextMatch.score > 0) {
+        matchedCat = globalTextMatch.category;
+        matchedSub = globalTextMatch.subCategory;
+      }
+    }
+  }
+
+  return {
+    category: matchedCat || params.categories[0],
+    subCategory: matchedSub,
+  };
 }
 
 /**
@@ -499,7 +635,7 @@ ${JSON.stringify(params.accounts.map((a) => ({ id: a.id, name: a.name, type: a.t
 
 Rules:
 1. If the message lists multiple distinct items with individual amounts (e.g. "120 apples and 80 onions cash"), return multiple items in "items" so each item gets the best category/subCategory and description.
-2. Always pick a valid "categoryId" from the list above. Pick the closest "subCategoryId" belonging to that category, or null if none fits.
+2. Always pick a valid "categoryId" from the list above AND the best matching "subCategoryId" from that exact category's "subCategories" array. Only set "subCategoryId" to null if that category has no subCategories or genuinely none apply.
 3. Match "accountId" from the account names mentioned (e.g. "hdfc", "cash", "icici", "upi" -> bank account). If unspecified, use the default account (${defaultAccount ? `"${defaultAccount.id}" (${defaultAccount.name})` : "null"}).
 4. Put specific item details (like "Apples", "Bananas", "Petrol") in "description". Put extra context in "notes" if helpful, otherwise null.
 5. Resolve relative dates like "yesterday" against ${today}. Default to "${today}".

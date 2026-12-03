@@ -43,7 +43,9 @@ interface FormValues {
 interface TransactionFormProps {
   defaultValues?: Partial<FormValues>;
   onSubmit: (data: FormValues) => Promise<void>;
+  onCancel?: () => void;
   isSubmitting?: boolean;
+  isEditMode?: boolean;
   submitLabel?: string;
 }
 
@@ -52,7 +54,9 @@ const TRANSACTION_TYPES: TransactionType[] = ["income", "needs", "wants", "savin
 export function TransactionForm({
   defaultValues,
   onSubmit,
+  onCancel,
   isSubmitting,
+  isEditMode = false,
   submitLabel = "Save Transaction",
 }: TransactionFormProps) {
   const { data: categories, isLoading: categoriesLoading } = useCategories();
@@ -69,11 +73,11 @@ export function TransactionForm({
     defaultValues: {
       type: defaultValues?.type || "needs",
       amount: defaultValues?.amount ?? undefined,
-      description: defaultValues?.description || "",
-      notes: defaultValues?.notes || "",
-      categoryId: defaultValues?.categoryId || "",
-      subCategoryId: defaultValues?.subCategoryId || "",
-      accountId: defaultValues?.accountId || "",
+      description: defaultValues?.description ?? "",
+      notes: defaultValues?.notes ?? "",
+      categoryId: defaultValues?.categoryId ?? "",
+      subCategoryId: defaultValues?.subCategoryId ?? null,
+      accountId: defaultValues?.accountId ?? null,
       transactionDate: defaultValues?.transactionDate || new Date(),
       tagIds: defaultValues?.tagIds || [],
     },
@@ -85,15 +89,20 @@ export function TransactionForm({
   const selectedType = watch("type");
   const currentAccountId = watch("accountId");
 
-  // Set default account when accounts are loaded and no account is selected
+  // Set default account when creating a transaction and no account is selected
   useEffect(() => {
-    if (accounts && !defaultValues?.accountId && !currentAccountId) {
+    if (
+      !isEditMode &&
+      accounts &&
+      defaultValues?.accountId === undefined &&
+      !currentAccountId
+    ) {
       const defaultAccount = accounts.find((acc) => acc.isDefault);
       if (defaultAccount) {
         setValue("accountId", defaultAccount.id);
       }
     }
-  }, [accounts, defaultValues?.accountId, currentAccountId, setValue]);
+  }, [isEditMode, accounts, defaultValues?.accountId, currentAccountId, setValue]);
 
   // Get sub-categories for the selected category
   const selectedCategory = categories?.find((c) => c.id === selectedCategoryId);
@@ -102,7 +111,7 @@ export function TransactionForm({
   // Reset sub-category when category changes
   const handleCategoryChange = (categoryId: string) => {
     setValue("categoryId", categoryId);
-    setValue("subCategoryId", "");
+    setValue("subCategoryId", null);
   };
 
   const handleFormSubmit: SubmitHandler<FormValues> = async (data) => {
@@ -288,16 +297,29 @@ export function TransactionForm({
       </div>
 
       {/* Submit */}
-      <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? (
-          <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Saving...
-          </>
-        ) : (
-          submitLabel
+      <div className={cn("flex gap-3", onCancel ? "flex-row" : "flex-col")}>
+        {onCancel && (
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1"
+            onClick={onCancel}
+            disabled={isSubmitting}
+          >
+            Cancel
+          </Button>
         )}
-      </Button>
+        <Button type="submit" className={onCancel ? "flex-1" : "w-full"} disabled={isSubmitting}>
+          {isSubmitting ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Saving...
+            </>
+          ) : (
+            submitLabel
+          )}
+        </Button>
+      </div>
     </form>
   );
 }

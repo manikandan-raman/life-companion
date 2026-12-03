@@ -7,6 +7,7 @@ import { Plus, ChevronRight, Settings2 } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { BudgetProgress } from "@/components/finance/budget-progress";
 import { TransactionCard } from "@/components/finance/transaction-card";
+import { EditTransactionDialog } from "@/components/finance/edit-transaction-dialog";
 import { MonthPicker } from "@/components/finance/month-picker";
 import { SpendingBreakdown } from "@/components/finance/spending-breakdown";
 import { BudgetWidget } from "@/components/dashboard/budget-widget";
@@ -15,10 +16,13 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSummary } from "@/hooks/use-transactions";
 import { useSpendingBreakdown } from "@/hooks/use-spending-breakdown";
-import type { TransactionType } from "@/types";
+import { mapToTransactionWithRelations } from "@/lib/transaction-mappers";
+import type { TransactionWithRelations } from "@/types";
 
 export function DashboardClient() {
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [editingTransaction, setEditingTransaction] =
+    useState<TransactionWithRelations | null>(null);
   const startDate = startOfMonth(currentDate);
   const endDate = endOfMonth(currentDate);
 
@@ -324,73 +328,18 @@ export function DashboardClient() {
             </div>
           ) : (
             <div className="space-y-2">
-              {summary.recentTransactions.map((transaction, index) => (
-                <TransactionCard
-                  key={transaction.id}
-                  className="animate-card-enter"
-                  style={{ animationDelay: `${450 + index * 50}ms` }}
-                  transaction={{
-                    id: transaction.id,
-                    userId: "",
-                    type: transaction.type as TransactionType,
-                    amount: transaction.amount,
-                    description: transaction.description,
-                    notes: transaction.notes,
-                    transactionDate: transaction.transactionDate,
-                    categoryId: transaction.category?.id || null,
-                    subCategoryId: transaction.subCategory?.id || null,
-                    accountId: transaction.account?.id || null,
-                    createdAt: new Date(),
-                    updatedAt: new Date(),
-                    category: transaction.category
-                      ? {
-                          id: transaction.category.id,
-                          userId: "",
-                          name: transaction.category.name,
-                          icon: transaction.category.icon,
-                          sortOrder: 0,
-                          isSystem: false,
-                          isArchived: false,
-                          createdAt: new Date(),
-                          updatedAt: new Date(),
-                        }
-                      : null,
-                    subCategory: transaction.subCategory
-                      ? {
-                          id: transaction.subCategory.id,
-                          categoryId: transaction.category?.id || "",
-                          userId: "",
-                          name: transaction.subCategory.name,
-                          icon: transaction.subCategory.icon,
-                          sortOrder: 0,
-                          isSystem: false,
-                          isArchived: false,
-                          createdAt: new Date(),
-                          updatedAt: new Date(),
-                        }
-                      : null,
-                    account: transaction.account
-                      ? {
-                          id: transaction.account.id,
-                          userId: "",
-                          name: transaction.account.name,
-                          type: transaction.account.type as
-                            | "bank"
-                            | "cash"
-                            | "credit_card",
-                          balance: "0",
-                          color: transaction.account.color,
-                          icon: null,
-                          isDefault: false,
-                          isArchived: false,
-                          createdAt: new Date(),
-                          updatedAt: new Date(),
-                        }
-                      : null,
-                    tags: [],
-                  }}
-                />
-              ))}
+              {summary.recentTransactions.map((transaction, index) => {
+                const mapped = mapToTransactionWithRelations(transaction);
+                return (
+                  <TransactionCard
+                    key={transaction.id}
+                    className="animate-card-enter"
+                    style={{ animationDelay: `${450 + index * 50}ms` }}
+                    transaction={mapped}
+                    onClick={() => setEditingTransaction(mapped)}
+                  />
+                );
+              })}
             </div>
           )}
         </div>
@@ -398,6 +347,12 @@ export function DashboardClient() {
         {/* Bottom spacing for navigation */}
         <div className="h-4" />
       </div>
+
+      <EditTransactionDialog
+        transaction={editingTransaction}
+        open={!!editingTransaction}
+        onOpenChange={(open) => !open && setEditingTransaction(null)}
+      />
     </div>
   );
 }

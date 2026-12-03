@@ -215,6 +215,14 @@ export function useGroupedTransactions(options: UseGroupedTransactionsOptions) {
   });
 }
 
+function invalidateTransactionQueries(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: ["transactions"] });
+  queryClient.invalidateQueries({ queryKey: ["summary"] });
+  queryClient.invalidateQueries({ queryKey: ["spending-breakdown"] });
+  queryClient.invalidateQueries({ queryKey: ["budgets"] });
+  queryClient.invalidateQueries({ queryKey: ["accounts"] });
+}
+
 export function useCreateTransaction() {
   const queryClient = useQueryClient();
 
@@ -226,11 +234,7 @@ export function useCreateTransaction() {
         serialized
       );
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      queryClient.invalidateQueries({ queryKey: ["summary"] });
-      queryClient.invalidateQueries({ queryKey: ["accounts"] });
-    },
+    onSuccess: () => invalidateTransactionQueries(queryClient),
   });
 }
 
@@ -251,11 +255,7 @@ export function useUpdateTransaction() {
         serialized
       );
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      queryClient.invalidateQueries({ queryKey: ["summary"] });
-      queryClient.invalidateQueries({ queryKey: ["accounts"] });
-    },
+    onSuccess: () => invalidateTransactionQueries(queryClient),
   });
 }
 
@@ -266,10 +266,6 @@ export function useDeleteTransaction() {
     mutationFn: async (id: string) => {
       return api.delete<{ message: string }>(`/api/transactions/${id}`);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      queryClient.invalidateQueries({ queryKey: ["summary"] });
-      queryClient.invalidateQueries({ queryKey: ["accounts"] });
-    },
+    onSuccess: () => invalidateTransactionQueries(queryClient),
   });
 }
