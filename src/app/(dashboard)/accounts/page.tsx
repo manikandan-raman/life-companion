@@ -194,33 +194,35 @@ export default function AccountsPage() {
 
       {/* Add Account Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add New Account</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 mt-4">
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 mt-4">
             <div className="space-y-2">
-              <Label htmlFor="name">Account Name</Label>
+              <Label htmlFor="account-name">Account Name</Label>
               <Input
-                id="name"
+                id="account-name"
                 placeholder="e.g., HDFC Bank"
+                aria-invalid={!!errors.name}
+                aria-describedby={errors.name ? "account-name-error" : undefined}
                 {...register("name")}
                 className={cn(errors.name && "border-destructive")}
               />
               {errors.name && (
-                <p className="text-sm text-destructive">
+                <p id="account-name-error" role="alert" className="text-sm text-destructive">
                   {errors.name.message}
                 </p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label>Account Type</Label>
+              <Label htmlFor="account-type">Account Type</Label>
               <Select
                 value={selectedType}
                 onValueChange={(v) => setValue("type", v as FormValues["type"])}
               >
-                <SelectTrigger>
+                <SelectTrigger id="account-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -232,13 +234,13 @@ export default function AccountsPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="balance">Initial Balance</Label>
+              <Label htmlFor="account-balance">Initial Balance</Label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                   ₹
                 </span>
                 <Input
-                  id="balance"
+                  id="account-balance"
                   type="number"
                   inputMode="decimal"
                   step="0.01"
@@ -250,15 +252,17 @@ export default function AccountsPage() {
             </div>
 
             <div className="space-y-2">
-              <Label>Color</Label>
-              <div className="flex gap-2">
+              <Label id="account-color-label">Color</Label>
+              <div role="group" aria-labelledby="account-color-label" className="flex gap-2">
                 {colorOptions.map((color) => (
                   <button
                     key={color.value}
                     type="button"
+                    aria-label={color.label}
+                    aria-pressed={selectedColor === color.value}
                     onClick={() => setValue("color", color.value)}
                     className={cn(
-                      "w-8 h-8 rounded-full transition-transform",
+                      "w-8 h-8 rounded-full transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                       selectedColor === color.value && "ring-2 ring-offset-2 ring-primary scale-110"
                     )}
                     style={{ backgroundColor: color.value }}

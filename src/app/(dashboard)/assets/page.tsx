@@ -229,24 +229,27 @@ export default function AssetsPage() {
                   Add Asset
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-h-[90vh] overflow-y-auto">
+              <DialogContent className="max-h-[90dvh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Add New Asset</DialogTitle>
                 </DialogHeader>
                 <form
                   onSubmit={handleSubmit(onSubmit)}
+                  noValidate
                   className="space-y-4 mt-4"
                 >
                   <div className="space-y-2">
-                    <Label htmlFor="name">Asset Name</Label>
+                    <Label htmlFor="asset-name">Asset Name</Label>
                     <Input
-                      id="name"
+                      id="asset-name"
                       placeholder="e.g., HDFC Flexi Cap Fund"
+                      aria-invalid={!!errors.name}
+                      aria-describedby={errors.name ? "asset-name-error" : undefined}
                       {...register("name")}
                       className={cn(errors.name && "border-destructive")}
                     />
                     {errors.name && (
-                      <p className="text-sm text-destructive">
+                      <p id="asset-name-error" role="alert" className="text-sm text-destructive">
                         {errors.name.message}
                       </p>
                     )}
@@ -254,7 +257,7 @@ export default function AssetsPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Asset Type</Label>
+                      <Label htmlFor="asset-type">Asset Type</Label>
                       <Select
                         value={selectedType}
                         onValueChange={(v) => {
@@ -267,7 +270,7 @@ export default function AssetsPage() {
                           }
                         }}
                       >
-                        <SelectTrigger>
+                        <SelectTrigger id="asset-type">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -281,12 +284,12 @@ export default function AssetsPage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label>Subtype</Label>
+                      <Label htmlFor="asset-subtype">Subtype</Label>
                       <Select
                         value={watch("subtype")}
                         onValueChange={(v) => setValue("subtype", v as AssetSubtype)}
                       >
-                        <SelectTrigger>
+                        <SelectTrigger id="asset-subtype">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -302,13 +305,13 @@ export default function AssetsPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="currentValue">Current Value</Label>
+                      <Label htmlFor="asset-current-value">Current Value</Label>
                       <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                        <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                           ₹
                         </span>
                         <Input
-                          id="currentValue"
+                          id="asset-current-value"
                           type="number"
                           inputMode="decimal"
                           step="0.01"
@@ -320,13 +323,13 @@ export default function AssetsPage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="purchaseValue">Invested Amount</Label>
+                      <Label htmlFor="asset-purchase-value">Invested Amount</Label>
                       <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                        <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                           ₹
                         </span>
                         <Input
-                          id="purchaseValue"
+                          id="asset-purchase-value"
                           type="number"
                           inputMode="decimal"
                           step="0.01"
@@ -341,9 +344,9 @@ export default function AssetsPage() {
                   {(selectedType === "fixed_deposit" ||
                     selectedType === "retirement") && (
                     <div className="space-y-2">
-                      <Label htmlFor="interestRate">Interest Rate (%)</Label>
+                      <Label htmlFor="asset-interest-rate">Interest Rate (%)</Label>
                       <Input
-                        id="interestRate"
+                        id="asset-interest-rate"
                         type="number"
                         inputMode="decimal"
                         step="0.01"
@@ -354,15 +357,17 @@ export default function AssetsPage() {
                   )}
 
                   <div className="space-y-2">
-                    <Label>Color</Label>
-                    <div className="flex gap-2">
+                    <Label id="asset-color-label">Color</Label>
+                    <div role="group" aria-labelledby="asset-color-label" className="flex gap-2">
                       {colorOptions.map((color) => (
                         <button
                           key={color.value}
                           type="button"
+                          aria-label={color.label}
+                          aria-pressed={selectedColor === color.value}
                           onClick={() => setValue("color", color.value)}
                           className={cn(
-                            "w-8 h-8 rounded-full transition-transform",
+                            "w-8 h-8 rounded-full transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                             selectedColor === color.value &&
                               "ring-2 ring-offset-2 ring-primary scale-110"
                           )}

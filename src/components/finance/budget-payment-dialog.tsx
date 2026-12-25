@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { budgetItemPaymentSchema } from "@/schemas/budget";
@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { DEFAULT_COLORS } from "@/lib/colors";
 import { useAccounts } from "@/hooks/use-accounts";
 import { CalendarIcon, Loader2 } from "lucide-react";
@@ -63,6 +63,16 @@ export function BudgetPaymentDialog({
   onSubmit,
   isLoading = false,
 }: BudgetPaymentDialogProps) {
+  const formId = useId();
+  const typeId = `${formId}-type`;
+  const typeErrorId = `${formId}-type-error`;
+  const dateId = `${formId}-paid-date`;
+  const dateErrorId = `${formId}-paid-date-error`;
+  const amountId = `${formId}-paid-amount`;
+  const amountErrorId = `${formId}-paid-amount-error`;
+  const accountId = `${formId}-account`;
+  const accountErrorId = `${formId}-account-error`;
+
   const { data: accounts, isLoading: accountsLoading } = useAccounts();
 
   const {
@@ -121,37 +131,32 @@ export function BudgetPaymentDialog({
     onOpenChange(false);
   };
 
-  const formatAmount = (value: number | string) => {
-    const numValue = typeof value === "string" ? parseFloat(value) : value;
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(numValue);
-  };
-
   if (!item) return null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[425px] max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Mark Payment as Paid</DialogTitle>
           <DialogDescription>
-            Recording payment for <strong>{item.name}</strong> ({formatAmount(item.amount)})
+            Recording payment for <strong>{item.name}</strong> ({formatCurrency(item.amount)})
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 mt-4">
+        <form onSubmit={handleSubmit(handleFormSubmit)} noValidate className="space-y-4 mt-4">
           {/* Transaction Type */}
           <div className="space-y-2">
-            <Label>Transaction Type *</Label>
+            <Label htmlFor={typeId}>Transaction Type *</Label>
             <Select
               value={selectedType}
               onValueChange={(value) => setValue("type", value as PaymentTransactionType)}
             >
-              <SelectTrigger className={cn(errors.type && "border-destructive")}>
+              <SelectTrigger
+                id={typeId}
+                aria-invalid={!!errors.type}
+                aria-describedby={errors.type ? typeErrorId : undefined}
+                className={cn(errors.type && "border-destructive")}
+              >
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
               <SelectContent>
@@ -163,24 +168,30 @@ export function BudgetPaymentDialog({
               </SelectContent>
             </Select>
             {errors.type && (
-              <p className="text-sm text-destructive">{errors.type.message}</p>
+              <p id={typeErrorId} role="alert" className="text-sm text-destructive">
+                {errors.type.message}
+              </p>
             )}
           </div>
 
           {/* Paid Date */}
           <div className="space-y-2">
-            <Label>Payment Date *</Label>
+            <Label htmlFor={dateId}>Payment Date *</Label>
             <Popover>
               <PopoverTrigger asChild>
                 <Button
+                  id={dateId}
+                  type="button"
                   variant="outline"
+                  aria-invalid={!!errors.paidDate}
+                  aria-describedby={errors.paidDate ? dateErrorId : undefined}
                   className={cn(
-                    "w-full justify-start text-left font-normal",
+                    "w-full justify-start text-left font-normal text-base md:text-sm",
                     !selectedDate && "text-muted-foreground",
                     errors.paidDate && "border-destructive"
                   )}
                 >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  <CalendarIcon aria-hidden="true" className="mr-2 h-4 w-4" />
                   {selectedDate ? (
                     format(selectedDate, "PPP")
                   ) : (
@@ -198,36 +209,47 @@ export function BudgetPaymentDialog({
               </PopoverContent>
             </Popover>
             {errors.paidDate && (
-              <p className="text-sm text-destructive">{errors.paidDate.message}</p>
+              <p id={dateErrorId} role="alert" className="text-sm text-destructive">
+                {errors.paidDate.message}
+              </p>
             )}
           </div>
 
           {/* Amount */}
           <div className="space-y-2">
-            <Label htmlFor="paidAmount">Amount Paid (₹) *</Label>
+            <Label htmlFor={amountId}>Amount Paid (₹) *</Label>
             <Input
-              id="paidAmount"
+              id={amountId}
               type="number"
               inputMode="decimal"
               step="0.01"
               placeholder="₹0.00"
+              aria-invalid={!!errors.paidAmount}
+              aria-describedby={errors.paidAmount ? amountErrorId : undefined}
               {...register("paidAmount", { valueAsNumber: true })}
               className={cn(errors.paidAmount && "border-destructive")}
             />
             {errors.paidAmount && (
-              <p className="text-sm text-destructive">{errors.paidAmount.message}</p>
+              <p id={amountErrorId} role="alert" className="text-sm text-destructive">
+                {errors.paidAmount.message}
+              </p>
             )}
           </div>
 
           {/* Account */}
           <div className="space-y-2">
-            <Label>Paid From Account *</Label>
+            <Label htmlFor={accountId}>Paid From Account *</Label>
             <Select
               value={selectedAccountId}
               onValueChange={(value) => setValue("accountId", value)}
               disabled={accountsLoading}
             >
-              <SelectTrigger className={cn(errors.accountId && "border-destructive")}>
+              <SelectTrigger
+                id={accountId}
+                aria-invalid={!!errors.accountId}
+                aria-describedby={errors.accountId ? accountErrorId : undefined}
+                className={cn(errors.accountId && "border-destructive")}
+              >
                 <SelectValue placeholder="Select account" />
               </SelectTrigger>
               <SelectContent>
@@ -245,7 +267,9 @@ export function BudgetPaymentDialog({
               </SelectContent>
             </Select>
             {errors.accountId && (
-              <p className="text-sm text-destructive">{errors.accountId.message}</p>
+              <p id={accountErrorId} role="alert" className="text-sm text-destructive">
+                {errors.accountId.message}
+              </p>
             )}
           </div>
 

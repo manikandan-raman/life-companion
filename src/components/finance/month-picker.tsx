@@ -16,9 +16,16 @@ interface MonthPickerProps {
   onChange: (date: Date) => void;
   monthsToShow?: number;
   futureMonths?: number;
+  ariaLabel?: string;
 }
 
-export function MonthPicker({ value, onChange, monthsToShow = 12, futureMonths = 1 }: MonthPickerProps) {
+export function MonthPicker({
+  value,
+  onChange,
+  monthsToShow = 12,
+  futureMonths = 1,
+  ariaLabel = "Select month",
+}: MonthPickerProps) {
   // Generate list of months (future months + current month + past months)
   const months = useMemo(() => {
     const result: { value: string; label: string; date: Date }[] = [];
@@ -58,7 +65,10 @@ export function MonthPicker({ value, onChange, monthsToShow = 12, futureMonths =
 
   return (
     <Select value={currentValue} onValueChange={handleChange}>
-      <SelectTrigger className="w-auto min-w-[180px] h-10 px-4 rounded-full bg-muted/50 border-border/50 hover:bg-muted/70 transition-colors">
+      <SelectTrigger
+        aria-label={ariaLabel}
+        className="w-auto min-w-[180px] h-10 px-4 rounded-full bg-muted/50 border-border/50 hover:bg-muted/70 transition-colors"
+      >
         <div className="flex items-center gap-2">
           <Calendar className="h-4 w-4 text-muted-foreground" />
           <SelectValue placeholder="Select month" />

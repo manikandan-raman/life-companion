@@ -41,10 +41,10 @@ export default function LoginPage() {
 
   return (
     <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
-      <form onSubmit={handleSubmit(onSubmit)}>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <CardContent className="pt-6 space-y-4">
           {errors.root && (
-            <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
+            <div role="alert" className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
               {errors.root.message}
             </div>
           )}
@@ -56,12 +56,18 @@ export default function LoginPage() {
               type="email"
               placeholder="you@example.com"
               autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              aria-invalid={!!errors.email}
+              aria-describedby={errors.email ? "login-email-error" : undefined}
               disabled={isLoggingIn}
               {...register("email")}
               className={errors.email ? "border-destructive" : ""}
             />
             {errors.email && (
-              <p className="text-sm text-destructive">{errors.email.message}</p>
+              <p id="login-email-error" role="alert" className="text-sm text-destructive">
+                {errors.email.message}
+              </p>
             )}
           </div>
 
@@ -73,6 +79,8 @@ export default function LoginPage() {
                 type={showPassword ? "text" : "password"}
                 placeholder="••••••••"
                 autoComplete="current-password"
+                aria-invalid={!!errors.password}
+                aria-describedby={errors.password ? "login-password-error" : undefined}
                 disabled={isLoggingIn}
                 {...register("password")}
                 className={
@@ -81,19 +89,20 @@ export default function LoginPage() {
               />
               <button
                 type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                tabIndex={-1}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {showPassword ? (
-                  <EyeOff className="h-4 w-4" />
+                  <EyeOff aria-hidden="true" className="h-4 w-4" />
                 ) : (
-                  <Eye className="h-4 w-4" />
+                  <Eye aria-hidden="true" className="h-4 w-4" />
                 )}
               </button>
             </div>
             {errors.password && (
-              <p className="text-sm text-destructive">
+              <p id="login-password-error" role="alert" className="text-sm text-destructive">
                 {errors.password.message}
               </p>
             )}

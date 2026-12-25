@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/select";
 import { useGroupedTransactions } from "@/hooks/use-transactions";
 import { mapToTransactionWithRelations } from "@/lib/transaction-mappers";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import type { TransactionType, TransactionWithRelations } from "@/types";
 
 export function TransactionsClient() {
@@ -80,22 +80,28 @@ export function TransactionsClient() {
   const groups = data?.groups || [];
   const totalTransactions = data?.total || 0;
 
-  // Calculate summary stats
-  const summary = groups.reduce(
+  // Calculate summary stats in integer paise to avoid floating-point drift
+  const summaryPaise = groups.reduce(
     (acc, group) => {
       group.transactions.forEach((t) => {
         const amount =
           typeof t.amount === "string" ? parseFloat(t.amount) : t.amount;
+        const paise = Number.isFinite(amount) ? Math.round(amount * 100) : 0;
         if (t.type === "income") {
-          acc.income += amount;
+          acc.income += paise;
         } else {
-          acc.expense += amount;
+          acc.expense += paise;
         }
       });
       return acc;
     },
     { income: 0, expense: 0 },
   );
+  const summary = {
+    income: summaryPaise.income / 100,
+    expense: summaryPaise.expense / 100,
+    balance: (summaryPaise.income - summaryPaise.expense) / 100,
+  };
 
   const hasActiveFilters = transactionType !== "all" || debouncedSearch;
 
@@ -122,11 +128,19 @@ export function TransactionsClient() {
       <div className="px-4 py-6 md:px-6 space-y-5 max-w-4xl mx-auto">
         {/* Filters */}
         <div className="flex flex-col sm:flex-row gap-3">
-          <MonthPicker value={currentDate} onChange={setCurrentDate} />
+          <MonthPicker
+            value={currentDate}
+            onChange={setCurrentDate}
+            ariaLabel="Filter by month"
+          />
 
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search
+              aria-hidden="true"
+              className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+            />
             <Input
+              aria-label="Search transactions"
               placeholder="Search transactions..."
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
@@ -140,7 +154,10 @@ export function TransactionsClient() {
               setTransactionType(value as TransactionType | "all")
             }
           >
-            <SelectTrigger className="w-full sm:w-32.5">
+            <SelectTrigger
+              aria-label="Filter by transaction type"
+              className="w-full sm:w-32.5"
+            >
               <SelectValue placeholder="All Types" />
             </SelectTrigger>
             <SelectContent>
@@ -157,7 +174,10 @@ export function TransactionsClient() {
             value={sortOrder}
             onValueChange={(value) => setSortOrder(value as "asc" | "desc")}
           >
-            <SelectTrigger className="w-full sm:w-32.5">
+            <SelectTrigger
+              aria-label="Sort transactions"
+              className="w-full sm:w-32.5"
+            >
               <SelectValue placeholder="Sort Order" />
             </SelectTrigger>
             <SelectContent>
@@ -175,8 +195,10 @@ export function TransactionsClient() {
               <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6">
                 <span className="capitalize">{transactionType}</span>
                 <button
+                  type="button"
+                  aria-label={`Remove ${transactionType} filter`}
                   onClick={() => setTransactionType("all")}
-                  className="ml-1 hover:bg-muted rounded p-0.5"
+                  className="ml-1 hover:bg-muted rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -186,17 +208,20 @@ export function TransactionsClient() {
               <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6">
                 <span>&quot;{debouncedSearch}&quot;</span>
                 <button
+                  type="button"
+                  aria-label="Remove search filter"
                   onClick={() => {
                     setSearchQuery("");
                     setDebouncedSearch("");
                   }}
-                  className="ml-1 hover:bg-muted rounded p-0.5"
+                  className="ml-1 hover:bg-muted rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <X className="h-3 w-3" />
                 </button>
               </Badge>
             )}
             <button
+              type="button"
               onClick={clearFilters}
               className="text-xs text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
             >
@@ -216,8 +241,8 @@ export function TransactionsClient() {
                 <p className="text-[11px] text-muted-foreground font-medium">
                   Income
                 </p>
-                <p className="text-sm font-semibold text-income">
-                  ₹{summary.income.toLocaleString("en-IN")}
+                <p className="text-sm font-semibold text-income tabular-nums">
+                  {formatCurrency(summary.income)}
                 </p>
               </div>
             </div>
@@ -229,8 +254,8 @@ export function TransactionsClient() {
                 <p className="text-[11px] text-muted-foreground font-medium">
                   Expenses
                 </p>
-                <p className="text-sm font-semibold text-destructive">
-                  ₹{summary.expense.toLocaleString("en-IN")}
+                <p className="text-sm font-semibold text-destructive tabular-nums">
+                  {formatCurrency(summary.expense)}
                 </p>
               </div>
             </div>
@@ -244,16 +269,12 @@ export function TransactionsClient() {
                 </p>
                 <p
                   className={cn(
-                    "text-sm font-semibold",
-                    summary.income - summary.expense >= 0
-                      ? "text-income"
-                      : "text-destructive",
+                    "text-sm font-semibold tabular-nums",
+                    summary.balance >= 0 ? "text-income" : "text-destructive",
                   )}
                 >
-                  {summary.income - summary.expense >= 0 ? "" : "-"}₹
-                  {Math.abs(summary.income - summary.expense).toLocaleString(
-                    "en-IN",
-                  )}
+                  {summary.balance >= 0 ? "" : "-"}
+                  {formatCurrency(Math.abs(summary.balance))}
                 </p>
               </div>
             </div>
@@ -354,6 +375,7 @@ export function TransactionsClient() {
         <Link href="/transactions/new" className="md:hidden">
           <Button
             size="lg"
+            aria-label="Add transaction"
             className="fixed right-4 bottom-24 h-14 w-14 rounded-full shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all hover:scale-105"
           >
             <Plus className="h-6 w-6" />

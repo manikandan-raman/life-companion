@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format } from "date-fns";
@@ -59,6 +59,20 @@ export function TransactionForm({
   isEditMode = false,
   submitLabel = "Save Transaction",
 }: TransactionFormProps) {
+  const formId = useId();
+  const typeId = `${formId}-type`;
+  const typeErrorId = `${formId}-type-error`;
+  const accountId = `${formId}-account`;
+  const amountId = `${formId}-amount`;
+  const amountErrorId = `${formId}-amount-error`;
+  const categoryId = `${formId}-category`;
+  const categoryErrorId = `${formId}-category-error`;
+  const subCategoryId = `${formId}-sub-category`;
+  const dateId = `${formId}-date`;
+  const dateErrorId = `${formId}-date-error`;
+  const descriptionId = `${formId}-description`;
+  const notesId = `${formId}-notes`;
+
   const { data: categories, isLoading: categoriesLoading } = useCategories();
   const { data: accounts, isLoading: accountsLoading } = useAccounts();
 
@@ -119,17 +133,22 @@ export function TransactionForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(handleFormSubmit)} noValidate className="space-y-6">
       {/* Type & Account - Side by Side */}
       <div className="grid grid-cols-2 gap-4">
         {/* Transaction Type */}
         <div className="space-y-2 min-w-0">
-          <Label>Type</Label>
+          <Label htmlFor={typeId}>Type</Label>
           <Select
             value={selectedType}
             onValueChange={(value) => setValue("type", value as TransactionType)}
           >
-            <SelectTrigger className={cn("w-full", errors.type && "border-destructive")}>
+            <SelectTrigger
+              id={typeId}
+              aria-invalid={!!errors.type}
+              aria-describedby={errors.type ? typeErrorId : undefined}
+              className={cn("w-full", errors.type && "border-destructive")}
+            >
               <SelectValue placeholder="Select type" />
             </SelectTrigger>
             <SelectContent>
@@ -141,13 +160,15 @@ export function TransactionForm({
             </SelectContent>
           </Select>
           {errors.type && (
-            <p className="text-sm text-destructive">{errors.type.message}</p>
+            <p id={typeErrorId} role="alert" className="text-sm text-destructive">
+              {errors.type.message}
+            </p>
           )}
         </div>
 
         {/* Account */}
         <div className="space-y-2 min-w-0">
-          <Label>Account</Label>
+          <Label htmlFor={accountId}>Account</Label>
           <Select
             value={watch("accountId") || "none"}
             onValueChange={(value) =>
@@ -155,7 +176,7 @@ export function TransactionForm({
             }
             disabled={accountsLoading}
           >
-            <SelectTrigger className="w-full">
+            <SelectTrigger id={accountId} className="w-full">
               <SelectValue placeholder="Select account" />
             </SelectTrigger>
             <SelectContent>
@@ -172,23 +193,30 @@ export function TransactionForm({
 
       {/* Amount */}
       <div className="space-y-2">
-        <Label htmlFor="amount">Amount</Label>
+        <Label htmlFor={amountId}>Amount</Label>
         <div className="relative">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+          <span
+            aria-hidden="true"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+          >
             ₹
           </span>
           <Input
-            id="amount"
+            id={amountId}
             type="number"
             inputMode="decimal"
             step="0.01"
             placeholder="0.00"
+            aria-invalid={!!errors.amount}
+            aria-describedby={errors.amount ? amountErrorId : undefined}
             className={cn("pl-8 text-lg", errors.amount && "border-destructive")}
             {...register("amount", { valueAsNumber: true })}
           />
         </div>
         {errors.amount && (
-          <p className="text-sm text-destructive">{errors.amount.message}</p>
+          <p id={amountErrorId} role="alert" className="text-sm text-destructive">
+            {errors.amount.message}
+          </p>
         )}
       </div>
 
@@ -196,13 +224,18 @@ export function TransactionForm({
       <div className="grid grid-cols-2 gap-4">
         {/* Category */}
         <div className="space-y-2 min-w-0">
-          <Label>Category</Label>
+          <Label htmlFor={categoryId}>Category</Label>
           <Select
             value={selectedCategoryId}
             onValueChange={handleCategoryChange}
             disabled={categoriesLoading}
           >
-            <SelectTrigger className={cn("w-full", errors.categoryId && "border-destructive")}>
+            <SelectTrigger
+              id={categoryId}
+              aria-invalid={!!errors.categoryId}
+              aria-describedby={errors.categoryId ? categoryErrorId : undefined}
+              className={cn("w-full", errors.categoryId && "border-destructive")}
+            >
               <SelectValue placeholder="Select category" />
             </SelectTrigger>
             <SelectContent>
@@ -214,13 +247,15 @@ export function TransactionForm({
             </SelectContent>
           </Select>
           {errors.categoryId && (
-            <p className="text-sm text-destructive">{errors.categoryId.message}</p>
+            <p id={categoryErrorId} role="alert" className="text-sm text-destructive">
+              {errors.categoryId.message}
+            </p>
           )}
         </div>
 
         {/* Sub-category */}
         <div className="space-y-2 min-w-0">
-          <Label>Sub-category</Label>
+          <Label htmlFor={subCategoryId}>Sub-category</Label>
           <Select
             value={selectedSubCategoryId || "none"}
             onValueChange={(value) =>
@@ -228,7 +263,7 @@ export function TransactionForm({
             }
             disabled={!selectedCategoryId || subCategoriesForCategory.length === 0}
           >
-            <SelectTrigger className="w-full">
+            <SelectTrigger id={subCategoryId} className="w-full">
               <SelectValue placeholder={selectedCategoryId ? "Select" : "Select category first"} />
             </SelectTrigger>
             <SelectContent>
@@ -245,18 +280,22 @@ export function TransactionForm({
 
       {/* Date */}
       <div className="space-y-2">
-        <Label>Date</Label>
+        <Label htmlFor={dateId}>Date</Label>
         <Popover>
           <PopoverTrigger asChild>
             <Button
+              id={dateId}
+              type="button"
               variant="outline"
+              aria-invalid={!!errors.transactionDate}
+              aria-describedby={errors.transactionDate ? dateErrorId : undefined}
               className={cn(
-                "w-full justify-start text-left font-normal",
+                "w-full justify-start text-left font-normal text-base md:text-sm",
                 !selectedDate && "text-muted-foreground",
                 errors.transactionDate && "border-destructive"
               )}
             >
-              <CalendarIcon className="mr-2 h-4 w-4" />
+              <CalendarIcon aria-hidden="true" className="mr-2 h-4 w-4" />
               {selectedDate ? format(selectedDate, "PPP") : "Pick a date"}
             </Button>
           </PopoverTrigger>
@@ -270,7 +309,7 @@ export function TransactionForm({
           </PopoverContent>
         </Popover>
         {errors.transactionDate && (
-          <p className="text-sm text-destructive">
+          <p id={dateErrorId} role="alert" className="text-sm text-destructive">
             {errors.transactionDate.message}
           </p>
         )}
@@ -278,9 +317,9 @@ export function TransactionForm({
 
       {/* Description */}
       <div className="space-y-2">
-        <Label htmlFor="description">Description (Optional)</Label>
+        <Label htmlFor={descriptionId}>Description (Optional)</Label>
         <Input
-          id="description"
+          id={descriptionId}
           placeholder="What was this for?"
           {...register("description")}
         />
@@ -288,9 +327,9 @@ export function TransactionForm({
 
       {/* Notes */}
       <div className="space-y-2">
-        <Label htmlFor="notes">Notes (Optional)</Label>
+        <Label htmlFor={notesId}>Notes (Optional)</Label>
         <Input
-          id="notes"
+          id={notesId}
           placeholder="Any additional notes..."
           {...register("notes")}
         />

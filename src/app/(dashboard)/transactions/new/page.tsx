@@ -29,12 +29,14 @@ export default function NewTransactionPage() {
       {/* Header */}
       <header className="sticky top-0 z-40 flex items-center gap-4 px-4 py-3 md:px-6 bg-background/80 backdrop-blur-xl border-b border-border/50">
         <Button
+          type="button"
           variant="ghost"
           size="icon"
+          aria-label="Go back"
           onClick={() => router.back()}
           className="h-9 w-9"
         >
-          <ArrowLeft className="h-5 w-5" />
+          <ArrowLeft aria-hidden="true" className="h-5 w-5" />
         </Button>
         <h1 className="text-lg font-semibold">New Transaction</h1>
       </header>

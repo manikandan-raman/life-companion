@@ -22,6 +22,9 @@ import {
   GeminiTransientError,
   getLocalTodayString,
   getLocalTodayParts,
+  extractDateFromText,
+  isValidIsoDate,
+  formatUnixSecondsToLocalDate,
   inferBudgetPaymentType,
   matchAccountFromText,
   resolveCategoryAndSubCategory,
@@ -29,6 +32,7 @@ import {
   type CategoryContext,
   type AccountContext,
 } from "@/lib/telegram";
+import { formatCurrency } from "@/lib/utils";
 
 export const maxDuration = 30;
 
@@ -50,6 +54,11 @@ interface TelegramInlineKeyboardButton {
 interface TelegramMessage {
   message_id: number;
   chat: TelegramChat;
+  date?: number;
+  forward_date?: number;
+  forward_origin?: {
+    date?: number;
+  };
   text?: string;
   voice?: TelegramVoice;
   audio?: TelegramVoice;
@@ -231,6 +240,7 @@ async function markBudgetItemPaid(params: {
   itemId: string;
   paidAmountOverride?: number;
   accountIdOverride?: string | null;
+  paidDateOverride?: string | null;
 }) {
   const existingItem = await db.query.budgetItems.findFirst({
     where: and(
@@ -273,7 +283,10 @@ async function markBudgetItemPaid(params: {
     userAccounts[0] ||
     null;
 
-  const { dateStr, month, year } = getLocalTodayParts();
+  const { dateStr: todayDateStr, month, year } = getLocalTodayParts();
+  const dateStr = isValidIsoDate(params.paidDateOverride)
+    ? params.paidDateOverride
+    : todayDateStr;
   const budgetMeta = existingItem.budget as { month: number; year: number } | null;
   const budgetMonth = budgetMeta?.month ?? month;
   const budgetYear = budgetMeta?.year ?? year;
@@ -373,7 +386,7 @@ function formatBudgetPaidMessage(result: {
   return {
     text: [
       `✅ <b>Budget Paid:</b> ${escapeTelegramHtml(result.item.name)}`,
-      `   <b>₹${result.paidAmount.toLocaleString("en-IN")}</b> (${result.txType})${details ? ` • ${details}` : ""}`,
+      `   <b>${formatCurrency(result.paidAmount)}</b> (${result.txType})${details ? ` • ${details}` : ""}`,
     ].join("\n"),
     replyMarkup: {
       inline_keyboard: [
@@ -534,7 +547,7 @@ async function handleCallbackQuery(
   await answerTelegramCallbackQuery(callbackQuery.id, "Transaction deleted");
 
   if (message) {
-    const amount = Number(existing.amount).toLocaleString("en-IN");
+    const amount = formatCurrency(Number(existing.amount));
     const desc = existing.description ? ` (${escapeTelegramHtml(existing.description)})` : "";
     const existingKeyboard = message.reply_markup?.inline_keyboard || [];
     const remainingKeyboard = existingKeyboard
@@ -549,13 +562,13 @@ async function handleCallbackQuery(
       );
       await sendTelegramMessage(
         message.chat.id,
-        `❌ <b>Undone</b> — Deleted ₹${amount}${desc}`
+        `❌ <b>Undone</b> — Deleted ${amount}${desc}`
       );
     } else {
       await editTelegramMessage(
         message.chat.id,
         message.message_id,
-        `❌ <b>Undone</b> — Deleted ₹${amount}${desc}`
+        `❌ <b>Undone</b> — Deleted ${amount}${desc}`
       );
     }
   }
@@ -607,6 +620,10 @@ export async function POST(request: Request) {
 
     const text = message.text?.trim();
     const voice = message.voice || message.audio;
+    const forwardedUnixDate = message.forward_origin?.date ?? message.forward_date;
+    const referenceDate = forwardedUnixDate
+      ? formatUnixSecondsToLocalDate(forwardedUnixDate)
+      : getLocalTodayString();
 
     // 5. Handle slash commands
     if (text === "/start" || text === "/help") {
@@ -619,11 +636,13 @@ export async function POST(request: Request) {
           "• <code>120 apples cash</code>",
           "• <code>150 apples and 80 onions hdfc</code>",
           "• <code>450 petrol yesterday</code>",
-          "• <code>50000 salary hdfc</code>",
+          "• <code>299 coffee 15 dec</code> or <code>48.50 meds 15/12/2026</code>",
+          "• <code>50000 salary 2 days ago hdfc</code>",
           "",
           "Mark a monthly budget payment as paid:",
           "• <code>/pay</code> (pick from unpaid items)",
-          "• <code>/pay rent</code> or <code>/pay electricity 1850 hdfc</code>",
+          "• <code>/pay rent yesterday</code>",
+          "• <code>/pay electricity 1850 15/12 hdfc</code>",
           "• <code>mark rent paid</code>",
           "",
           "Commands: /pay, /accounts, /categories, /help",
@@ -671,17 +690,25 @@ export async function POST(request: Request) {
         return NextResponse.json({ ok: true });
       }
 
-      // Parse optional override amount and account from queryRaw
-      const amountMatch = queryRaw.match(/(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d{1,2})?)/i);
-      const overrideAmount = amountMatch ? parseFloat(amountMatch[1]) : undefined;
-      const matchedAccount = matchAccountFromText(queryRaw, context.accounts);
-      const cleanNameQuery = queryRaw
+      // Extract optional date FIRST so "15 dec" doesn't get parsed as override amount 15
+      const { dateStr: overrideDate, cleanedText: queryWithoutDate } =
+        extractDateFromText(queryRaw, referenceDate);
+
+      // Parse optional override amount and account from queryWithoutDate
+      const amountMatch = queryWithoutDate.match(
+        /(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/i
+      );
+      const overrideAmount = amountMatch
+        ? parseFloat(amountMatch[1].replace(/,/g, ""))
+        : undefined;
+      const matchedAccount = matchAccountFromText(queryWithoutDate, context.accounts);
+      const cleanNameQuery = queryWithoutDate
         .replace(amountMatch?.[0] || "", "")
         .replace(
           matchedAccount ? new RegExp(`\\b${matchedAccount.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i") : /$^/,
           ""
         )
-        .replace(/\b(budget|bill|payment|paid|completed|done|via|from|upi)\b/gi, "")
+        .replace(/\b(budget|bill|payment|paid|completed|done|via|from|upi|on)\b/gi, "")
         .replace(/\s+/g, " ")
         .trim()
         .toLowerCase();
@@ -702,6 +729,7 @@ export async function POST(request: Request) {
           itemId: matchingItems[0].id,
           paidAmountOverride: overrideAmount,
           accountIdOverride: matchedAccount?.id,
+          paidDateOverride: overrideDate,
         });
 
         if (result.status === "paid") {
@@ -781,6 +809,7 @@ export async function POST(request: Request) {
       audio: audioPayload,
       categories: context.categories,
       accounts: context.accounts,
+      referenceDate,
     });
 
     if (parsed.items.length === 0) {
@@ -795,7 +824,9 @@ export async function POST(request: Request) {
     const accountMap = new Map(context.accounts.map((a) => [a.id, a]));
     const defaultAccount =
       context.accounts.find((a) => a.isDefault) || context.accounts[0] || null;
-    const today = getLocalTodayString();
+    const textExtractedDate = text
+      ? extractDateFromText(text, referenceDate).dateStr
+      : null;
 
     const createdRows: Array<{
       id: string;
@@ -823,7 +854,9 @@ export async function POST(request: Request) {
         : defaultAccount;
 
       const roundedAmount = Math.round(item.amount * 100) / 100;
-      const dateStr = item.transactionDate || today;
+      const dateStr = isValidIsoDate(item.transactionDate)
+        ? item.transactionDate
+        : textExtractedDate || referenceDate;
       const cleanDescription = item.description?.trim().slice(0, 255) || null;
       const cleanNotes = item.notes?.trim().slice(0, 1000) || "Logged via Telegram";
 
@@ -866,14 +899,14 @@ export async function POST(request: Request) {
         ? `\n   <i>${escapeTelegramHtml(row.description)}</i>`
         : "";
 
-      return `✅ <b>₹${row.amount.toLocaleString("en-IN")}</b> (${row.type})\n   ${catLabel}${acctLabel} • ${row.transactionDate}${descLabel}`;
+      return `✅ <b>${formatCurrency(row.amount)}</b> (${row.type})\n   ${catLabel}${acctLabel} • ${row.transactionDate}${descLabel}`;
     });
 
     const undoButtons = createdRows.map((row) => [
       {
         text:
           createdRows.length > 1
-            ? `🗑️ Undo ₹${row.amount.toLocaleString("en-IN")}${row.description ? ` (${row.description.slice(0, 15)})` : ""}`
+            ? `🗑️ Undo ${formatCurrency(row.amount)}${row.description ? ` (${row.description.slice(0, 15)})` : ""}`
             : "🗑️ Undo",
         callback_data: `undo:${row.id}`,
       },

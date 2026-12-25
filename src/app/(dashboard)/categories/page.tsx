@@ -368,30 +368,32 @@ export default function CategoriesPage() {
 
       {/* Add Category Dialog */}
       <Dialog open={isCategoryDialogOpen} onOpenChange={setIsCategoryDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add New Category</DialogTitle>
           </DialogHeader>
-          <form onSubmit={categoryForm.handleSubmit(onCategorySubmit)} className="space-y-4 mt-4">
+          <form onSubmit={categoryForm.handleSubmit(onCategorySubmit)} noValidate className="space-y-4 mt-4">
             <div className="space-y-2">
-              <Label htmlFor="name">Category Name</Label>
+              <Label htmlFor="category-name">Category Name</Label>
               <Input
-                id="name"
+                id="category-name"
                 placeholder="e.g., Coffee"
+                aria-invalid={!!categoryForm.formState.errors.name}
+                aria-describedby={categoryForm.formState.errors.name ? "category-name-error" : undefined}
                 {...categoryForm.register("name")}
                 className={cn(categoryForm.formState.errors.name && "border-destructive")}
               />
               {categoryForm.formState.errors.name && (
-                <p className="text-sm text-destructive">
+                <p id="category-name-error" role="alert" className="text-sm text-destructive">
                   {categoryForm.formState.errors.name.message}
                 </p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="icon">Icon Name (Lucide icon)</Label>
+              <Label htmlFor="category-icon">Icon Name (Lucide icon)</Label>
               <Input
-                id="icon"
+                id="category-icon"
                 placeholder="e.g., Coffee, ShoppingCart"
                 {...categoryForm.register("icon")}
               />
@@ -420,13 +422,13 @@ export default function CategoriesPage() {
 
       {/* Add Sub-category Dialog */}
       <Dialog open={isSubCategoryDialogOpen} onOpenChange={setIsSubCategoryDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add Sub-category</DialogTitle>
           </DialogHeader>
-          <form onSubmit={subCategoryForm.handleSubmit(onSubCategorySubmit)} className="space-y-4 mt-4">
+          <form onSubmit={subCategoryForm.handleSubmit(onSubCategorySubmit)} noValidate className="space-y-4 mt-4">
             <div className="space-y-2">
-              <Label>Parent Category</Label>
+              <Label htmlFor="parent-category">Parent Category</Label>
               <Select
                 value={selectedParentCategory}
                 onValueChange={(value) => {
@@ -434,7 +436,7 @@ export default function CategoriesPage() {
                   subCategoryForm.setValue("categoryId", value);
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger id="parent-category">
                   <SelectValue placeholder="Select a category" />
                 </SelectTrigger>
                 <SelectContent>
@@ -448,24 +450,26 @@ export default function CategoriesPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="subName">Sub-category Name</Label>
+              <Label htmlFor="sub-category-name">Sub-category Name</Label>
               <Input
-                id="subName"
+                id="sub-category-name"
                 placeholder="e.g., Cappuccino"
+                aria-invalid={!!subCategoryForm.formState.errors.name}
+                aria-describedby={subCategoryForm.formState.errors.name ? "sub-category-name-error" : undefined}
                 {...subCategoryForm.register("name")}
                 className={cn(subCategoryForm.formState.errors.name && "border-destructive")}
               />
               {subCategoryForm.formState.errors.name && (
-                <p className="text-sm text-destructive">
+                <p id="sub-category-name-error" role="alert" className="text-sm text-destructive">
                   {subCategoryForm.formState.errors.name.message}
                 </p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="subIcon">Icon Name (Lucide icon)</Label>
+              <Label htmlFor="sub-category-icon">Icon Name (Lucide icon)</Label>
               <Input
-                id="subIcon"
+                id="sub-category-icon"
                 placeholder="e.g., Coffee"
                 {...subCategoryForm.register("icon")}
               />

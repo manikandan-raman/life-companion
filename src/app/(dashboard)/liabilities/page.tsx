@@ -204,36 +204,39 @@ export default function LiabilitiesPage() {
                   Add Loan
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-h-[90vh] overflow-y-auto">
+              <DialogContent className="max-h-[90dvh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Add New Loan</DialogTitle>
                 </DialogHeader>
                 <form
                   onSubmit={handleSubmit(onSubmit)}
+                  noValidate
                   className="space-y-4 mt-4"
                 >
                   <div className="space-y-2">
-                    <Label htmlFor="name">Loan Name</Label>
+                    <Label htmlFor="loan-name">Loan Name</Label>
                     <Input
-                      id="name"
+                      id="loan-name"
                       placeholder="e.g., Home Loan - SBI"
+                      aria-invalid={!!errors.name}
+                      aria-describedby={errors.name ? "loan-name-error" : undefined}
                       {...register("name")}
                       className={cn(errors.name && "border-destructive")}
                     />
                     {errors.name && (
-                      <p className="text-sm text-destructive">
+                      <p id="loan-name-error" role="alert" className="text-sm text-destructive">
                         {errors.name.message}
                       </p>
                     )}
                   </div>
 
                   <div className="space-y-2">
-                    <Label>Loan Type</Label>
+                    <Label htmlFor="loan-type">Loan Type</Label>
                     <Select
                       value={selectedType}
                       onValueChange={(v) => setValue("type", v as LiabilityType)}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id="loan-type">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -248,13 +251,13 @@ export default function LiabilitiesPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="principalAmount">Principal Amount</Label>
+                      <Label htmlFor="loan-principal">Principal Amount</Label>
                       <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                        <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                           ₹
                         </span>
                         <Input
-                          id="principalAmount"
+                          id="loan-principal"
                           type="number"
                           inputMode="decimal"
                           step="0.01"
@@ -268,15 +271,15 @@ export default function LiabilitiesPage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="outstandingBalance">
+                      <Label htmlFor="loan-outstanding">
                         Outstanding Balance
                       </Label>
                       <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                        <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                           ₹
                         </span>
                         <Input
-                          id="outstandingBalance"
+                          id="loan-outstanding"
                           type="number"
                           inputMode="decimal"
                           step="0.01"
@@ -292,9 +295,9 @@ export default function LiabilitiesPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="interestRate">Interest Rate (%)</Label>
+                      <Label htmlFor="loan-interest-rate">Interest Rate (%)</Label>
                       <Input
-                        id="interestRate"
+                        id="loan-interest-rate"
                         type="number"
                         inputMode="decimal"
                         step="0.01"
@@ -304,13 +307,13 @@ export default function LiabilitiesPage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="emiAmount">EMI Amount</Label>
+                      <Label htmlFor="loan-emi-amount">EMI Amount</Label>
                       <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                        <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                           ₹
                         </span>
                         <Input
-                          id="emiAmount"
+                          id="loan-emi-amount"
                           type="number"
                           inputMode="decimal"
                           step="0.01"
@@ -323,24 +326,27 @@ export default function LiabilitiesPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="startDate">Start Date</Label>
+                    <Label htmlFor="loan-start-date">Start Date</Label>
                     <Input
-                      id="startDate"
+                      id="loan-start-date"
                       type="date"
+                      className="appearance-none"
                       {...register("startDate", { valueAsDate: true })}
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label>Color</Label>
-                    <div className="flex gap-2">
+                    <Label id="loan-color-label">Color</Label>
+                    <div role="group" aria-labelledby="loan-color-label" className="flex gap-2">
                       {colorOptions.map((color) => (
                         <button
                           key={color.value}
                           type="button"
+                          aria-label={color.label}
+                          aria-pressed={selectedColor === color.value}
                           onClick={() => setValue("color", color.value)}
                           className={cn(
-                            "w-8 h-8 rounded-full transition-transform",
+                            "w-8 h-8 rounded-full transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                             selectedColor === color.value &&
                               "ring-2 ring-offset-2 ring-primary scale-110"
                           )}

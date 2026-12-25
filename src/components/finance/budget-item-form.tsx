@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { budgetItemSchema } from "@/schemas/budget";
@@ -37,6 +37,19 @@ export function BudgetItemForm({
   isLoading = false,
   submitLabel = "Save",
 }: BudgetItemFormProps) {
+  const formId = useId();
+  const typeLabelId = `${formId}-type-label`;
+  const nameId = `${formId}-name`;
+  const nameErrorId = `${formId}-name-error`;
+  const amountId = `${formId}-amount`;
+  const amountErrorId = `${formId}-amount-error`;
+  const dueDayId = `${formId}-due-day`;
+  const dueDayErrorId = `${formId}-due-day-error`;
+  const categoryId = `${formId}-category`;
+  const accountId = `${formId}-account`;
+  const recurringId = `${formId}-recurring`;
+  const notesId = `${formId}-notes`;
+
   const { data: accounts, isLoading: accountsLoading } = useAccounts();
   const { data: categories, isLoading: categoriesLoading } = useCategories();
 
@@ -80,16 +93,16 @@ export function BudgetItemForm({
   const isLoadingData = accountsLoading || categoriesLoading;
 
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
+    <form onSubmit={handleSubmit(handleFormSubmit)} noValidate className="space-y-4">
       {/* Item Type Selector */}
       <div className="space-y-2">
-        <Label>Type</Label>
+        <Label id={typeLabelId}>Type</Label>
         <Tabs
           value={itemType}
           onValueChange={(value) => setValue("itemType", value as "limit" | "payment")}
           className="w-full"
         >
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList aria-labelledby={typeLabelId} className="grid w-full grid-cols-2">
             <TabsTrigger value="payment" className="gap-2">
               <Receipt className="h-4 w-4" />
               Payment
@@ -109,11 +122,13 @@ export function BudgetItemForm({
 
       {/* Name */}
       <div className="space-y-2">
-        <Label htmlFor="name">
+        <Label htmlFor={nameId}>
           {itemType === "payment" ? "Payment Name *" : "Budget Name *"}
         </Label>
         <Input
-          id="name"
+          id={nameId}
+          aria-invalid={!!errors.name}
+          aria-describedby={errors.name ? nameErrorId : undefined}
           placeholder={
             itemType === "payment"
               ? "e.g., Electricity Bill, Netflix"
@@ -123,52 +138,62 @@ export function BudgetItemForm({
           className={cn(errors.name && "border-destructive")}
         />
         {errors.name && (
-          <p className="text-sm text-destructive">{errors.name.message}</p>
+          <p id={nameErrorId} role="alert" className="text-sm text-destructive">
+            {errors.name.message}
+          </p>
         )}
       </div>
 
       {/* Amount */}
       <div className="space-y-2">
-        <Label htmlFor="amount">
+        <Label htmlFor={amountId}>
           {itemType === "payment" ? "Amount (₹) *" : "Budget Limit (₹) *"}
         </Label>
         <Input
-          id="amount"
+          id={amountId}
           type="number"
           inputMode="decimal"
           step="0.01"
           placeholder="₹0.00"
+          aria-invalid={!!errors.amount}
+          aria-describedby={errors.amount ? amountErrorId : undefined}
           {...register("amount", { valueAsNumber: true })}
           className={cn(errors.amount && "border-destructive")}
         />
         {errors.amount && (
-          <p className="text-sm text-destructive">{errors.amount.message}</p>
+          <p id={amountErrorId} role="alert" className="text-sm text-destructive">
+            {errors.amount.message}
+          </p>
         )}
       </div>
 
       {/* Due Day - Only for payment type */}
       {itemType === "payment" && (
         <div className="space-y-2">
-          <Label htmlFor="dueDay">Due Day of Month</Label>
+          <Label htmlFor={dueDayId}>Due Day of Month</Label>
           <Input
-            id="dueDay"
+            id={dueDayId}
             type="number"
             inputMode="numeric"
             min="1"
             max="31"
             placeholder="1-31 (optional)"
+            aria-invalid={!!errors.dueDay}
+            aria-describedby={errors.dueDay ? dueDayErrorId : undefined}
             {...register("dueDay", { valueAsNumber: true })}
             className={cn(errors.dueDay && "border-destructive")}
           />
           {errors.dueDay && (
-            <p className="text-sm text-destructive">{errors.dueDay.message}</p>
+            <p id={dueDayErrorId} role="alert" className="text-sm text-destructive">
+              {errors.dueDay.message}
+            </p>
           )}
         </div>
       )}
 
       {/* Category */}
       <div className="space-y-2">
-        <Label>Category {itemType === "limit" && "*"}</Label>
+        <Label htmlFor={categoryId}>Category {itemType === "limit" && "*"}</Label>
         <Select
           value={selectedCategoryId || "none"}
           onValueChange={(value) =>
@@ -176,7 +201,7 @@ export function BudgetItemForm({
           }
           disabled={isLoadingData}
         >
-          <SelectTrigger>
+          <SelectTrigger id={categoryId}>
             <SelectValue placeholder="Select category" />
           </SelectTrigger>
           <SelectContent>
@@ -198,7 +223,7 @@ export function BudgetItemForm({
       {/* Default Account - Only for payment type */}
       {itemType === "payment" && (
         <div className="space-y-2">
-          <Label>Default Account</Label>
+          <Label htmlFor={accountId}>Default Account</Label>
           <Select
             value={selectedAccountId || "none"}
             onValueChange={(value) =>
@@ -206,7 +231,7 @@ export function BudgetItemForm({
             }
             disabled={isLoadingData}
           >
-            <SelectTrigger>
+            <SelectTrigger id={accountId}>
               <SelectValue placeholder="Select account" />
             </SelectTrigger>
             <SelectContent>
@@ -228,12 +253,12 @@ export function BudgetItemForm({
       <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
         <input
           type="checkbox"
-          id="isRecurring"
+          id={recurringId}
           {...register("isRecurring")}
           className="h-4 w-4 rounded border-border"
         />
         <div className="flex-1">
-          <Label htmlFor="isRecurring" className="font-medium cursor-pointer">
+          <Label htmlFor={recurringId} className="font-medium cursor-pointer">
             Recurring
           </Label>
           <p className="text-xs text-muted-foreground">
@@ -244,9 +269,9 @@ export function BudgetItemForm({
 
       {/* Notes */}
       <div className="space-y-2">
-        <Label htmlFor="notes">Notes</Label>
+        <Label htmlFor={notesId}>Notes</Label>
         <Input
-          id="notes"
+          id={notesId}
           placeholder="Optional notes..."
           {...register("notes")}
         />

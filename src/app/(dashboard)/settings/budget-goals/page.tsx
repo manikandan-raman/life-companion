@@ -166,6 +166,7 @@ export default function BudgetGoalsPage() {
                         <Input
                           id="needs"
                           type="number"
+                          inputMode="numeric"
                           min={0}
                           max={100}
                           step={1}
@@ -192,6 +193,7 @@ export default function BudgetGoalsPage() {
                         <Input
                           id="wants"
                           type="number"
+                          inputMode="numeric"
                           min={0}
                           max={100}
                           step={1}
@@ -218,6 +220,7 @@ export default function BudgetGoalsPage() {
                         <Input
                           id="savings"
                           type="number"
+                          inputMode="numeric"
                           min={0}
                           max={100}
                           step={1}

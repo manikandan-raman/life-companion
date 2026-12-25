@@ -323,20 +323,276 @@ export function resolveCategoryAndSubCategory(params: {
   };
 }
 
+const MONTH_NAME_MAP: Record<string, number> = {
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
+};
+
+const WEEKDAY_MAP: Record<string, number> = {
+  sunday: 0,
+  sun: 0,
+  monday: 1,
+  mon: 1,
+  tuesday: 2,
+  tue: 2,
+  tues: 2,
+  wednesday: 3,
+  wed: 3,
+  thursday: 4,
+  thu: 4,
+  thur: 4,
+  thurs: 4,
+  friday: 5,
+  fri: 5,
+  saturday: 6,
+  sat: 6,
+};
+
 /**
- * Deterministic fallback parser for simple text messages (e.g. "48 medicines", "120 apples cash")
+ * Checks whether a string is a valid calendar date in YYYY-MM-DD format.
+ */
+export function isValidIsoDate(value: string | null | undefined): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  return (
+    utc.getUTCFullYear() === year &&
+    utc.getUTCMonth() === month - 1 &&
+    utc.getUTCDate() === day
+  );
+}
+
+/**
+ * Shifts a YYYY-MM-DD date string by deltaDays using UTC arithmetic.
+ */
+export function shiftIsoDate(isoDate: string, deltaDays: number): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, day + deltaDays));
+  const y = utc.getUTCFullYear();
+  const m = String(utc.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(utc.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Formats a Unix timestamp (seconds) into YYYY-MM-DD in APP_TIMEZONE.
+ */
+export function formatUnixSecondsToLocalDate(unixSeconds: number): string {
+  const timeZone = process.env.APP_TIMEZONE || "Asia/Kolkata";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(unixSeconds * 1000));
+}
+
+function buildIsoDate(year: number, month: number, day: number): string | null {
+  const fullYear = year < 100 ? 2000 + year : year;
+  const candidate = `${String(fullYear).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return isValidIsoDate(candidate) ? candidate : null;
+}
+
+function resolveYearlessDate(month: number, day: number, referenceDate: string): string | null {
+  const refYear = Number(referenceDate.slice(0, 4));
+  const thisYear = buildIsoDate(refYear, month, day);
+  if (!thisYear) return null;
+  // If the date is more than 1 day after the reference date, assume previous year
+  if (thisYear > shiftIsoDate(referenceDate, 1)) {
+    return buildIsoDate(refYear - 1, month, day) || thisYear;
+  }
+  return thisYear;
+}
+
+/**
+ * Extracts a single explicit or relative date phrase from free-form text
+ * and returns the normalized YYYY-MM-DD date plus the remaining text.
+ */
+export function extractDateFromText(
+  text: string,
+  referenceDate: string = getLocalTodayString()
+): { dateStr: string | null; cleanedText: string } {
+  const baseDate = isValidIsoDate(referenceDate) ? referenceDate : getLocalTodayString();
+
+  const stripMatch = (matchText: string, index: number) => {
+    const before = text.slice(0, index);
+    const after = text.slice(index + matchText.length);
+    return `${before} ${after}`.replace(/\s+/g, " ").trim();
+  };
+
+  // 1. ISO date: YYYY-MM-DD (optionally preceded by "on")
+  const isoMatch = text.match(/(?:^|\s)(?:on\s+)?(\d{4}-\d{2}-\d{2})(?=\s|$|[.,;])/i);
+  if (isoMatch && isoMatch.index !== undefined && isValidIsoDate(isoMatch[1])) {
+    return { dateStr: isoMatch[1], cleanedText: stripMatch(isoMatch[0], isoMatch.index) };
+  }
+
+  // 2. Numeric DD/MM/YYYY, DD-MM-YYYY, DD/MM/YY, DD-MM-YY
+  const dmyFullMatch = text.match(
+    /(?:^|\s)(?:on\s+)?(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})(?=\s|$|[.,;])/i
+  );
+  if (dmyFullMatch && dmyFullMatch.index !== undefined) {
+    const resolved = buildIsoDate(
+      Number(dmyFullMatch[3]),
+      Number(dmyFullMatch[2]),
+      Number(dmyFullMatch[1])
+    );
+    if (resolved) {
+      return { dateStr: resolved, cleanedText: stripMatch(dmyFullMatch[0], dmyFullMatch.index) };
+    }
+  }
+
+  // 3. DD MMM (YYYY/YY) e.g. "15 dec", "15th Dec 2026", "on 5-Dec-26"
+  const monthNamesPattern = Object.keys(MONTH_NAME_MAP).join("|");
+  const dMonMatch = text.match(
+    new RegExp(
+      `(?:^|\\s)(?:on\\s+)?(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+(${monthNamesPattern})(?:[\\s,-]+(\\d{2}|\\d{4}))?(?=\\s|$|[.,;])`,
+      "i"
+    )
+  );
+  if (dMonMatch && dMonMatch.index !== undefined) {
+    const day = Number(dMonMatch[1]);
+    const month = MONTH_NAME_MAP[dMonMatch[2].toLowerCase()];
+    const resolved = dMonMatch[3]
+      ? buildIsoDate(Number(dMonMatch[3]), month, day)
+      : resolveYearlessDate(month, day, baseDate);
+    if (resolved) {
+      return { dateStr: resolved, cleanedText: stripMatch(dMonMatch[0], dMonMatch.index) };
+    }
+  }
+
+  // 4. MMM DD (YYYY/YY) e.g. "dec 15", "Dec 15, 2026", "on December 5th"
+  const monDMatch = text.match(
+    new RegExp(
+      `(?:^|\\s)(?:on\\s+)?(${monthNamesPattern})[\\s-]+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{2}|\\d{4}))?(?=\\s|$|[.,;])`,
+      "i"
+    )
+  );
+  if (monDMatch && monDMatch.index !== undefined) {
+    const month = MONTH_NAME_MAP[monDMatch[1].toLowerCase()];
+    const day = Number(monDMatch[2]);
+    const resolved = monDMatch[3]
+      ? buildIsoDate(Number(monDMatch[3]), month, day)
+      : resolveYearlessDate(month, day, baseDate);
+    if (resolved) {
+      return { dateStr: resolved, cleanedText: stripMatch(monDMatch[0], monDMatch.index) };
+    }
+  }
+
+  // 5. Numeric DD/MM or DD-MM without year
+  const dmyShortMatch = text.match(
+    /(?:^|\s)(?:on\s+)?(\d{1,2})[/-](\d{1,2})(?=\s|$|[.,;])/i
+  );
+  if (dmyShortMatch && dmyShortMatch.index !== undefined) {
+    const resolved = resolveYearlessDate(
+      Number(dmyShortMatch[2]),
+      Number(dmyShortMatch[1]),
+      baseDate
+    );
+    if (resolved) {
+      return { dateStr: resolved, cleanedText: stripMatch(dmyShortMatch[0], dmyShortMatch.index) };
+    }
+  }
+
+  // 6. Relative phrases: "day before yesterday", "N days ago", "last <weekday>", "yesterday", "today"
+  const dbyMatch = text.match(/(?:^|\s)(?:on\s+)?day\s+before\s+yesterday(?=\s|$|[.,;])/i);
+  if (dbyMatch && dbyMatch.index !== undefined) {
+    return {
+      dateStr: shiftIsoDate(baseDate, -2),
+      cleanedText: stripMatch(dbyMatch[0], dbyMatch.index),
+    };
+  }
+
+  const daysAgoMatch = text.match(/(?:^|\s)(\d{1,3})\s+days?\s+ago(?=\s|$|[.,;])/i);
+  if (daysAgoMatch && daysAgoMatch.index !== undefined) {
+    const days = Number(daysAgoMatch[1]);
+    if (days >= 0 && days <= 365) {
+      return {
+        dateStr: shiftIsoDate(baseDate, -days),
+        cleanedText: stripMatch(daysAgoMatch[0], daysAgoMatch.index),
+      };
+    }
+  }
+
+  const weekdayPattern = Object.keys(WEEKDAY_MAP).join("|");
+  const lastWeekdayMatch = text.match(
+    new RegExp(`(?:^|\\s)(?:on\\s+)?last\\s+(${weekdayPattern})(?=\\s|$|[.,;])`, "i")
+  );
+  if (lastWeekdayMatch && lastWeekdayMatch.index !== undefined) {
+    const targetDay = WEEKDAY_MAP[lastWeekdayMatch[1].toLowerCase()];
+    const [y, m, d] = baseDate.split("-").map(Number);
+    const currentDay = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    const diff = (currentDay - targetDay + 7) % 7 || 7;
+    return {
+      dateStr: shiftIsoDate(baseDate, -diff),
+      cleanedText: stripMatch(lastWeekdayMatch[0], lastWeekdayMatch.index),
+    };
+  }
+
+  const yesterdayMatch = text.match(/(?:^|\s)(?:on\s+)?yesterday(?=\s|$|[.,;])/i);
+  if (yesterdayMatch && yesterdayMatch.index !== undefined) {
+    return {
+      dateStr: shiftIsoDate(baseDate, -1),
+      cleanedText: stripMatch(yesterdayMatch[0], yesterdayMatch.index),
+    };
+  }
+
+  const todayMatch = text.match(/(?:^|\s)(?:on\s+)?today(?=\s|$|[.,;])/i);
+  if (todayMatch && todayMatch.index !== undefined) {
+    return {
+      dateStr: baseDate,
+      cleanedText: stripMatch(todayMatch[0], todayMatch.index),
+    };
+  }
+
+  return { dateStr: null, cleanedText: text.trim() };
+}
+
+/**
+ * Deterministic fallback parser for simple text messages (e.g. "48 medicines", "120 apples cash yesterday")
  * used automatically when Gemini returns a transient 503/429 error.
  */
 export function parseSimpleTextFallback(params: {
   text: string;
   categories: CategoryContext[];
   accounts: AccountContext[];
+  referenceDate?: string;
 }): ParsedTelegramTransaction[] {
   if (params.categories.length === 0) return [];
 
-  const today = getLocalTodayString();
+  const baseDate =
+    params.referenceDate && isValidIsoDate(params.referenceDate)
+      ? params.referenceDate
+      : getLocalTodayString();
+
+  const sharedDateInfo = extractDateFromText(params.text, baseDate);
+  const sharedDate = sharedDateInfo.dateStr || baseDate;
+
   const clauses = params.text
-    .split(/,|\band\b/i)
+    // Split on "and" or commas that aren't numeric thousands separators (e.g. "1,250.50", "1,25,000")
+    .split(/(?<!\d),|,(?!\d{2,3}(?:,|\.\d{1,2}|\b))|\band\b/i)
     .map((c) => c.trim())
     .filter(Boolean);
 
@@ -348,13 +604,20 @@ export function parseSimpleTextFallback(params: {
   const items: ParsedTelegramTransaction[] = [];
 
   for (const clause of clauses) {
-    const amountMatch = clause.match(/(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d{1,2})?)/i);
+    // Strip date phrase before matching amount so "15 dec 120 apples" doesn't treat "15" as the amount
+    const clauseDateInfo = extractDateFromText(clause, baseDate);
+    const clauseWithoutDate = clauseDateInfo.cleanedText;
+    const itemDate = clauseDateInfo.dateStr || sharedDate;
+
+    const amountMatch = clauseWithoutDate.match(
+      /(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/i
+    );
     if (!amountMatch) continue;
 
-    const amount = parseFloat(amountMatch[1]);
+    const amount = parseFloat(amountMatch[1].replace(/,/g, ""));
     if (!Number.isFinite(amount) || amount <= 0) continue;
 
-    const clauseLower = clause.toLowerCase();
+    const clauseLower = clauseWithoutDate.toLowerCase();
     const account =
       findMatchingAccount(clauseLower, params.accounts) || sharedAccount;
     const { category, subCategory } = findMatchingCategory(
@@ -362,9 +625,9 @@ export function parseSimpleTextFallback(params: {
       params.categories
     );
 
-    const cleanedDesc = clause
+    const cleanedDesc = clauseWithoutDate
       .replace(amountMatch[0], "")
-      .replace(/\b(rs|inr|rupees|via|from|on|paid|spent|bought|for|yesterday|today)\b/gi, "")
+      .replace(/\b(rs|inr|rupees|via|from|on|paid|spent|bought|for)\b/gi, "")
       .replace(/\s+/g, " ")
       .trim();
 
@@ -376,7 +639,7 @@ export function parseSimpleTextFallback(params: {
       categoryId: category.id,
       subCategoryId: subCategory?.id || null,
       accountId: account?.id || null,
-      transactionDate: today,
+      transactionDate: itemDate,
     });
   }
 
@@ -595,6 +858,7 @@ export async function parseTransactionWithGemini(params: {
   audio?: { buffer: Buffer; mimeType: string };
   categories: CategoryContext[];
   accounts: AccountContext[];
+  referenceDate?: string;
 }): Promise<{
   items: ParsedTelegramTransaction[];
   error?: string | null;
@@ -611,7 +875,10 @@ export async function parseTransactionWithGemini(params: {
     ? [primaryModel, fallbackModel]
     : [primaryModel];
 
-  const today = getLocalTodayString();
+  const today =
+    params.referenceDate && isValidIsoDate(params.referenceDate)
+      ? params.referenceDate
+      : getLocalTodayString();
   const defaultAccount =
     params.accounts.find((a) => a.isDefault) || params.accounts[0] || null;
 
@@ -638,7 +905,12 @@ Rules:
 2. Always pick a valid "categoryId" from the list above AND the best matching "subCategoryId" from that exact category's "subCategories" array. Only set "subCategoryId" to null if that category has no subCategories or genuinely none apply.
 3. Match "accountId" from the account names mentioned (e.g. "hdfc", "cash", "icici", "upi" -> bank account). If unspecified, use the default account (${defaultAccount ? `"${defaultAccount.id}" (${defaultAccount.name})` : "null"}).
 4. Put specific item details (like "Apples", "Bananas", "Petrol") in "description". Put extra context in "notes" if helpful, otherwise null.
-5. Resolve relative dates like "yesterday" against ${today}. Default to "${today}".
+5. Extract and normalize "transactionDate" as YYYY-MM-DD against reference date ${today}:
+   - Relative dates: "today", "yesterday", "day before yesterday", "N days ago", "last monday/friday/etc."
+   - Explicit dates: "2026-12-15", "15/12/2026", "15-12-26", "15 dec", "15th Dec 2026", "dec 15", "15/12" (DD/MM order — Indian format).
+   - If month/day has no year and would be more than 1 day after ${today}, assume the previous year.
+   - If no date is mentioned, default to "${today}".
+   - Never put date words (e.g. "yesterday", "15 dec") into "description".
 6. Round "amount" to at most 2 decimal places.
 7. If the input has no recognizable transaction or amount, return { "items": [], "error": "short helpful reason" }.
 
@@ -711,9 +983,15 @@ Return ONLY valid JSON matching:
 
         const parsedJson = JSON.parse(rawText);
         const validated = geminiParseResponseSchema.parse(parsedJson);
+        const normalizedItems = validated.items.map((item) => ({
+          ...item,
+          transactionDate: isValidIsoDate(item.transactionDate)
+            ? item.transactionDate
+            : null,
+        }));
 
         return {
-          items: validated.items,
+          items: normalizedItems,
           error: validated.error,
           usedFallback: false,
         };
@@ -744,6 +1022,7 @@ Return ONLY valid JSON matching:
       text: params.text,
       categories: params.categories,
       accounts: params.accounts,
+      referenceDate: today,
     });
     if (fallbackItems.length > 0) {
       return {

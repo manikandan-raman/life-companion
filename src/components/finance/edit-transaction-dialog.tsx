@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -82,9 +83,12 @@ export function EditTransactionDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader className="flex flex-row items-center justify-between space-y-0 pr-8">
           <DialogTitle>Edit Transaction</DialogTitle>
+          <DialogDescription className="sr-only">
+            Update transaction details or delete this transaction.
+          </DialogDescription>
           {transaction && !confirmingDelete && (
             <Button
               type="button"

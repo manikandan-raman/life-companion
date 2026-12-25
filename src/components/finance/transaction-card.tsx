@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { iconMap } from "@/lib/icons";
 import {
   Popover,
@@ -33,16 +33,6 @@ export function TransactionCard({
   const iconName =
     transaction.subCategory?.icon || transaction.category?.icon || "circle";
 
-  const formatAmount = (value: number | string) => {
-    const numValue = typeof value === "string" ? parseFloat(value) : value;
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(numValue);
-  };
-
   const typeColors: Record<TransactionType, string> = {
     income: "bg-income/15 text-income",
     needs: "bg-needs/15 text-needs",
@@ -67,16 +57,33 @@ export function TransactionCard({
     setNotesOpen(!notesOpen);
   };
 
+  const handleCardKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!onClick || e.target !== e.currentTarget) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onClick();
+    }
+  };
+
   // Get icon component - use Circle as fallback
   const Icon = iconMap[iconName] ?? Circle;
 
   return (
     <div
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={
+        onClick
+          ? `${title}, ${isIncome ? "income" : "expense"} ${formatCurrency(transaction.amount)}`
+          : undefined
+      }
       className={cn(
-        "card-modern group relative overflow-hidden rounded-2xl p-4 transition-all duration-200 active:scale-[0.98] cursor-pointer",
+        "card-modern group relative overflow-hidden rounded-2xl p-4 transition-all duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        onClick && "cursor-pointer",
         className
       )}
       onClick={onClick}
+      onKeyDown={handleCardKeyDown}
       style={style}
     >
       {/* Subtle gradient overlay */}
@@ -134,8 +141,10 @@ export function TransactionCard({
                   <Popover open={notesOpen} onOpenChange={setNotesOpen}>
                     <PopoverTrigger asChild>
                       <button
+                        type="button"
+                        aria-label="View transaction notes"
                         onClick={handleNotesClick}
-                        className="shrink-0 p-0.5 rounded hover:bg-muted/50 transition-colors text-muted-foreground/50 hover:text-muted-foreground"
+                        className="shrink-0 p-0.5 rounded hover:bg-muted/50 transition-colors text-muted-foreground/50 hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <StickyNote className="h-3 w-3" />
                       </button>
@@ -170,7 +179,7 @@ export function TransactionCard({
               )}
             >
               {isIncome ? "+" : "-"}
-              {formatAmount(transaction.amount)}
+              {formatCurrency(transaction.amount)}
             </p>
           </div>
         </div>

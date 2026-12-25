@@ -6,6 +6,26 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
+ * Formats a numeric value as INR currency using Indian digit grouping.
+ * Shows no decimals for whole amounts (₹120) and 2 decimals when fractional (₹120.50).
+ */
+export function formatCurrency(value: number | string): string {
+  const numValue = typeof value === "string" ? parseFloat(value) : value;
+  const safeValue = Number.isFinite(numValue) ? numValue : 0;
+  const roundedAbs =
+    Math.round((Math.abs(safeValue) + Number.EPSILON) * 100) / 100;
+  const signed = safeValue < 0 && roundedAbs !== 0 ? -roundedAbs : roundedAbs;
+  const hasDecimals = !Number.isInteger(roundedAbs);
+
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: hasDecimals ? 2 : 0,
+  }).format(signed);
+}
+
+/**
  * Formats a Date to YYYY-MM-DD string using local timezone.
  * Unlike toISOString().split("T")[0], this preserves the local date
  * instead of converting to UTC (which can shift the date by a day).
