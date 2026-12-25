@@ -10,7 +10,8 @@ export default defineConfig({
   out: "./src/db/migrations",
   dialect: "postgresql",
   dbCredentials: {
-    url: process.env.DATABASE_URL!,
+    // Prefer DIRECT_URL (Supabase session pooler, port 5432) for DDL/migrations
+    url: process.env.DIRECT_URL || process.env.DATABASE_URL!,
   },
   verbose: true,
   strict: true,

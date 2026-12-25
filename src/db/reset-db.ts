@@ -4,10 +4,10 @@ import * as dotenv from "dotenv";
 // Load environment variables
 dotenv.config({ path: ".env.local" });
 
-const connectionString = process.env.DATABASE_URL!;
+const connectionString = process.env.DIRECT_URL || process.env.DATABASE_URL!;
 
 if (!connectionString) {
-  console.error("❌ DATABASE_URL environment variable is not set");
+  console.error("❌ DIRECT_URL or DATABASE_URL environment variable is not set");
   process.exit(1);
 }
 
