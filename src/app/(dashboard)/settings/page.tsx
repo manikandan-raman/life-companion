@@ -211,7 +211,7 @@ export default function SettingsPage() {
 
         {/* Version Info */}
         <p className="text-center text-sm text-muted-foreground">
-          Life Manager v1.0.0
+          MK Digi v1.0.0
         </p>
       </div>
     </div>

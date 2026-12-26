@@ -19,12 +19,16 @@ function CollapsibleTrigger({
   )
 }
 
+import { cn } from "@/lib/utils"
+
 function CollapsibleContent({
+  className,
   ...props
 }: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleContent>) {
   return (
     <CollapsiblePrimitive.CollapsibleContent
       data-slot="collapsible-content"
+      className={cn("collapsible-content", className)}
       {...props}
     />
   )

@@ -112,7 +112,7 @@ export function BillsWidget() {
               <div className="flex items-center gap-4">
                 <span className="text-muted-foreground">
                   Due this month:{" "}
-                  <span className="text-foreground font-medium">
+                  <span className="text-foreground font-medium privacy-blur tabular-nums">
                     {formatAmount(summary.unpaidAmount)}
                   </span>
                 </span>
@@ -183,7 +183,7 @@ export function BillsWidget() {
                   <div className="flex items-center gap-2 shrink-0">
                     <span
                       className={cn(
-                        "font-semibold text-sm",
+                        "font-semibold text-sm privacy-blur tabular-nums",
                         bill.status === "overdue" && "text-destructive"
                       )}
                     >

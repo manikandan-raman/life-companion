@@ -88,6 +88,11 @@ export interface SummaryData {
   wants: { current: number; goal: number };
   savings: { current: number; goal: number };
   investments: { current: number; goal: number };
+  budgetPercentages?: {
+    needs: number;
+    wants: number;
+    savings: number;
+  };
   spendingByType: SpendingByType[];
   spendingByCategory: SpendingByCategory[];
   savingsRate?: number;

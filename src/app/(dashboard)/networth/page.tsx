@@ -54,7 +54,7 @@ export default function NetWorthPage() {
                 Your Net Worth
               </p>
               <p
-                className={`text-4xl font-bold ${
+                className={`text-4xl font-bold privacy-blur tabular-nums ${
                   (netWorth?.netWorth || 0) >= 0
                     ? "text-blue-600"
                     : "text-red-500"
@@ -66,13 +66,19 @@ export default function NetWorthPage() {
                 <div className="flex items-center gap-1 text-emerald-600">
                   <TrendingUp className="h-4 w-4" />
                   <span className="text-sm">
-                    Assets: {formatAmount(netWorth?.totalAssets || 0)}
+                    Assets:{" "}
+                    <span className="privacy-blur tabular-nums">
+                      {formatAmount(netWorth?.totalAssets || 0)}
+                    </span>
                   </span>
                 </div>
                 <div className="flex items-center gap-1 text-red-500">
                   <TrendingDown className="h-4 w-4" />
                   <span className="text-sm">
-                    Liabilities: {formatAmount(netWorth?.totalLiabilities || 0)}
+                    Liabilities:{" "}
+                    <span className="privacy-blur tabular-nums">
+                      {formatAmount(netWorth?.totalLiabilities || 0)}
+                    </span>
                   </span>
                 </div>
               </div>
@@ -121,7 +127,7 @@ export default function NetWorthPage() {
             <Card>
               <CardContent className="py-4 text-center">
                 <p className="text-xs text-muted-foreground">Bank & Cash</p>
-                <p className="text-lg font-semibold text-emerald-600">
+                <p className="text-lg font-semibold text-emerald-600 privacy-blur tabular-nums">
                   {formatAmount(
                     (netWorth.breakdown?.bankAccounts || 0) +
                       (netWorth.breakdown?.cash || 0)
@@ -132,7 +138,7 @@ export default function NetWorthPage() {
             <Card>
               <CardContent className="py-4 text-center">
                 <p className="text-xs text-muted-foreground">Investments</p>
-                <p className="text-lg font-semibold text-blue-600">
+                <p className="text-lg font-semibold text-blue-600 privacy-blur tabular-nums">
                   {formatAmount(netWorth.breakdown?.investments || 0)}
                 </p>
               </CardContent>
@@ -140,7 +146,7 @@ export default function NetWorthPage() {
             <Card>
               <CardContent className="py-4 text-center">
                 <p className="text-xs text-muted-foreground">Fixed Deposits</p>
-                <p className="text-lg font-semibold text-cyan-600">
+                <p className="text-lg font-semibold text-cyan-600 privacy-blur tabular-nums">
                   {formatAmount(netWorth.breakdown?.fixedDeposits || 0)}
                 </p>
               </CardContent>
@@ -148,7 +154,7 @@ export default function NetWorthPage() {
             <Card>
               <CardContent className="py-4 text-center">
                 <p className="text-xs text-muted-foreground">Retirement</p>
-                <p className="text-lg font-semibold text-indigo-600">
+                <p className="text-lg font-semibold text-indigo-600 privacy-blur tabular-nums">
                   {formatAmount(netWorth.breakdown?.retirement || 0)}
                 </p>
               </CardContent>

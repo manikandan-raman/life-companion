@@ -47,8 +47,11 @@ export function BudgetProgress({
   goal,
   className,
 }: BudgetProgressProps) {
-  const percentage = goal > 0 ? Math.min((current / goal) * 100, 100) : 0;
-  const isOverBudget = current > goal && type !== "income" && type !== "savings" && type !== "investments";
+  const isGoalType = type === "savings" || type === "investments" || type === "income";
+  const rawPercentage = goal > 0 ? (current / goal) * 100 : 0;
+  const percentage = Math.min(rawPercentage, 100);
+  const isOverBudget = current > goal && !isGoalType;
+  const isGoalReached = current >= goal && goal > 0 && isGoalType;
   const colors = typeColors[type];
 
   const formatAmount = formatCurrency;
@@ -61,7 +64,7 @@ export function BudgetProgress({
                style={{ backgroundColor: `var(--${type === "investments" ? "savings" : type})` }} />
           <span className="text-sm font-medium">{label}</span>
         </div>
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-2 text-sm tabular-nums privacy-blur">
           <span className={cn(isOverBudget ? "text-destructive" : colors.text)}>
             {formatAmount(current)}
           </span>
@@ -78,12 +81,19 @@ export function BudgetProgress({
         )}
       />
       <div className="flex justify-between text-xs text-muted-foreground">
-        <span>{percentage.toFixed(0)}% used</span>
+        <span>
+          {rawPercentage.toFixed(0)}% {isGoalType ? "saved" : "used"}
+        </span>
         {goal > current && (
-          <span>{formatAmount(goal - current)} remaining</span>
+          <span className="privacy-blur">
+            {formatAmount(goal - current)} {isGoalType ? "to goal" : "remaining"}
+          </span>
+        )}
+        {isGoalReached && (
+          <span className="text-income font-medium">Goal reached!</span>
         )}
         {isOverBudget && (
-          <span className="text-destructive">
+          <span className="text-destructive privacy-blur">
             {formatAmount(current - goal)} over budget
           </span>
         )}

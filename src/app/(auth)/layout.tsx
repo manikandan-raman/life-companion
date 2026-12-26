@@ -32,7 +32,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
               <path d="M14.5 8H11a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4H9.5" />
             </svg>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Life Manager</h1>
+          <h1 className="text-2xl font-bold tracking-tight">MK Digi</h1>
           <p className="text-muted-foreground text-sm">
             Take control of your finances
           </p>

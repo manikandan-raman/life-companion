@@ -97,12 +97,15 @@ export function LiabilityCard({
           </div>
           <div className="flex items-center gap-2">
             <div className="text-right">
-              <p className="font-semibold text-lg text-red-500">
+              <p className="font-semibold text-lg text-red-500 privacy-blur tabular-nums">
                 {formatAmount(outstandingBalance)}
               </p>
               {liability.emiAmount && (
                 <p className="text-xs text-muted-foreground">
-                  EMI: {formatAmount(liability.emiAmount)}
+                  EMI:{" "}
+                  <span className="privacy-blur tabular-nums">
+                    {formatAmount(liability.emiAmount)}
+                  </span>
                 </p>
               )}
             </div>
@@ -131,8 +134,14 @@ export function LiabilityCard({
         {/* Progress Bar */}
         <div className="mt-4 space-y-2">
           <div className="flex justify-between text-xs text-muted-foreground">
-            <span>Paid: {formatAmount(amountPaid)}</span>
-            <span>Principal: {formatAmount(principalAmount)}</span>
+            <span>
+              Paid:{" "}
+              <span className="privacy-blur tabular-nums">{formatAmount(amountPaid)}</span>
+            </span>
+            <span>
+              Principal:{" "}
+              <span className="privacy-blur tabular-nums">{formatAmount(principalAmount)}</span>
+            </span>
           </div>
           <Progress value={progressPercentage} className="h-2" />
           <p className="text-xs text-center text-muted-foreground">

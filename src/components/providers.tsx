@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { useState, type ReactNode } from "react";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { PrivacyProvider } from "@/components/privacy-provider";
 
 interface ProvidersProps {
   children: ReactNode;
@@ -34,7 +35,9 @@ export function Providers({ children }: ProvidersProps) {
         enableSystem={false}
         disableTransitionOnChange
       >
-        <ErrorBoundary>{children}</ErrorBoundary>
+        <PrivacyProvider>
+          <ErrorBoundary>{children}</ErrorBoundary>
+        </PrivacyProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

@@ -190,7 +190,7 @@ export default function AssetsPage() {
             <p className="text-sm text-muted-foreground mb-1">
               Total Asset Value
             </p>
-            <p className="text-3xl font-bold text-emerald-600">
+            <p className="text-3xl font-bold text-emerald-600 privacy-blur tabular-nums">
               {formatAmount(totalCurrentValue)}
             </p>
             <div className="flex items-center justify-center gap-1 mt-2">
@@ -200,7 +200,7 @@ export default function AssetsPage() {
                 <TrendingDown className="h-4 w-4 text-red-500" />
               )}
               <span
-                className={`text-sm ${
+                className={`text-sm privacy-blur tabular-nums ${
                   totalReturns >= 0 ? "text-emerald-600" : "text-red-500"
                 }`}
               >

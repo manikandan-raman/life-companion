@@ -1,7 +1,7 @@
 {
-  "name": "Life Manager",
-  "short_name": "LifeMgr",
-  "description": "Personal life management app - Finance, Habits & Journal",
+  "name": "MK Digi",
+  "short_name": "MK Digi",
+  "description": "Personal finance manager — track spending, budgets, bills, and net worth",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0a0a",

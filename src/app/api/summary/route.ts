@@ -30,6 +30,11 @@ export interface SummaryResponse {
   wants: { current: number; goal: number };
   savings: { current: number; goal: number };
   investments: { current: number; goal: number };
+  budgetPercentages: {
+    needs: number;
+    wants: number;
+    savings: number;
+  };
   spendingByType: SpendingByType[];
   spendingByCategory: SpendingByCategory[];
   savingsRate: number;
@@ -290,6 +295,11 @@ export async function GET(request: Request) {
       wants: { current: Math.round(totalWants * 100) / 100, goal: Math.round(wantsGoal * 100) / 100 },
       savings: { current: Math.round(totalSavings * 100) / 100, goal: Math.round(savingsGoal * 100) / 100 },
       investments: { current: Math.round(totalInvestments * 100) / 100, goal: Math.round(investmentsGoal * 100) / 100 },
+      budgetPercentages: {
+        needs: needsPercentage,
+        wants: wantsPercentage,
+        savings: savingsPercentage,
+      },
       spendingByType,
       spendingByCategory,
       savingsRate,

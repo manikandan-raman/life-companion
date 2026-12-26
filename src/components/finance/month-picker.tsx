@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import { format, subMonths, addMonths, startOfMonth } from "date-fns";
-import { Calendar } from "lucide-react";
+import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -55,6 +56,10 @@ export function MonthPicker({
   }, [monthsToShow, futureMonths]);
 
   const currentValue = format(startOfMonth(value), "yyyy-MM");
+  const currentIndex = months.findIndex((m) => m.value === currentValue);
+  // months[] is ordered newest -> oldest, so index + 1 is previous month and index - 1 is next month
+  const canGoPrev = currentIndex !== -1 && currentIndex < months.length - 1;
+  const canGoNext = currentIndex > 0;
 
   const handleChange = (selectedValue: string) => {
     const selected = months.find((m) => m.value === selectedValue);
@@ -64,24 +69,50 @@ export function MonthPicker({
   };
 
   return (
-    <Select value={currentValue} onValueChange={handleChange}>
-      <SelectTrigger
-        aria-label={ariaLabel}
-        className="w-auto min-w-[180px] h-10 px-4 rounded-full bg-muted/50 border-border/50 hover:bg-muted/70 transition-colors"
+    <div className="inline-flex items-center gap-1 rounded-full bg-muted/50 border border-border/50 p-1">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="Previous month"
+        disabled={!canGoPrev}
+        onClick={() => canGoPrev && onChange(months[currentIndex + 1].date)}
+        className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground transition-transform duration-150 active:scale-90 disabled:opacity-30"
       >
-        <div className="flex items-center gap-2">
-          <Calendar className="h-4 w-4 text-muted-foreground" />
-          <SelectValue placeholder="Select month" />
-        </div>
-      </SelectTrigger>
-      <SelectContent>
-        {months.map((month) => (
-          <SelectItem key={month.value} value={month.value}>
-            {month.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+        <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+      </Button>
+
+      <Select value={currentValue} onValueChange={handleChange}>
+        <SelectTrigger
+          aria-label={ariaLabel}
+          className="w-auto min-w-[146px] h-8 px-2.5 border-0 bg-transparent shadow-none hover:bg-muted/60 rounded-full transition-colors focus-visible:ring-1"
+        >
+          <div className="flex items-center gap-1.5">
+            <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+            <SelectValue placeholder="Select month" />
+          </div>
+        </SelectTrigger>
+        <SelectContent>
+          {months.map((month) => (
+            <SelectItem key={month.value} value={month.value}>
+              {month.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="Next month"
+        disabled={!canGoNext}
+        onClick={() => canGoNext && onChange(months[currentIndex - 1].date)}
+        className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground transition-transform duration-150 active:scale-90 disabled:opacity-30"
+      >
+        <ChevronRight aria-hidden="true" className="h-4 w-4" />
+      </Button>
+    </div>
   );
 }
 

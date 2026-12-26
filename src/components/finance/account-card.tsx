@@ -77,7 +77,7 @@ export function AccountCard({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <p className="font-semibold text-lg">
+            <p className="font-semibold text-lg privacy-blur tabular-nums">
               {formatAmount(account.currentBalance)}
             </p>
             <DropdownMenu>

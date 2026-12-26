@@ -166,7 +166,7 @@ export function BillCard({
             <div className="text-right">
               <p
                 className={cn(
-                  "font-bold text-base tabular-nums",
+                  "font-bold text-base tabular-nums privacy-blur",
                   bill.status === "paid" &&
                     "text-muted-foreground line-through",
                   bill.status === "overdue" && "text-destructive"

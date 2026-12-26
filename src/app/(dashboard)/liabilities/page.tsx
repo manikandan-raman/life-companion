@@ -175,11 +175,14 @@ export default function LiabilitiesPage() {
             <p className="text-sm text-muted-foreground mb-1">
               Total Outstanding
             </p>
-            <p className="text-3xl font-bold text-red-500">
+            <p className="text-3xl font-bold text-red-500 privacy-blur tabular-nums">
               {formatAmount(totalOutstanding)}
             </p>
             <div className="flex items-center justify-center gap-4 mt-2 text-sm text-muted-foreground">
-              <span>Paid: {formatAmount(totalPaid)}</span>
+              <span>
+                Paid:{" "}
+                <span className="privacy-blur tabular-nums">{formatAmount(totalPaid)}</span>
+              </span>
               <span>•</span>
               <span>{progressPercentage}% completed</span>
             </div>

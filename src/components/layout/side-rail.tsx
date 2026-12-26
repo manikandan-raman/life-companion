@@ -14,6 +14,10 @@ import {
   Settings,
   LogOut,
   ChevronRight,
+  BarChart3,
+  FileText,
+  Search,
+  Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
@@ -22,54 +26,25 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 const navItems = [
-  {
-    href: "/",
-    label: "Dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    href: "/transactions",
-    label: "Transactions",
-    icon: ArrowUpDown,
-  },
-  {
-    href: "/budgets",
-    label: "Budgets",
-    icon: Receipt,
-  },
-  {
-    href: "/accounts",
-    label: "Accounts",
-    icon: Wallet,
-  },
-  {
-    href: "/networth",
-    label: "Net Worth",
-    icon: PieChart,
-  },
-  {
-    href: "/assets",
-    label: "Assets",
-    icon: TrendingUp,
-  },
-  {
-    href: "/liabilities",
-    label: "Liabilities",
-    icon: TrendingDown,
-  },
-  {
-    href: "/categories",
-    label: "Categories",
-    icon: Tag,
-  },
-  {
-    href: "/settings",
-    label: "Settings",
-    icon: Settings,
-  },
+  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/transactions", label: "Transactions", icon: ArrowUpDown },
+  { href: "/budgets", label: "Budgets", icon: Receipt },
+  { href: "/spending", label: "Spending", icon: BarChart3 },
+  { href: "/reports", label: "Reports", icon: FileText },
+  { href: "/accounts", label: "Accounts", icon: Wallet },
+  { href: "/networth", label: "Net Worth", icon: PieChart },
+  { href: "/assets", label: "Assets", icon: TrendingUp },
+  { href: "/liabilities", label: "Liabilities", icon: TrendingDown },
+  { href: "/categories", label: "Categories", icon: Tag },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
-export function SideRail() {
+interface SideRailProps {
+  onOpenCommand?: () => void;
+  onQuickAdd?: () => void;
+}
+
+export function SideRail({ onOpenCommand, onQuickAdd }: SideRailProps) {
   const pathname = usePathname();
   const { user, logout, isLoggingOut } = useAuth();
 
@@ -103,10 +78,40 @@ export function SideRail() {
           </svg>
         </div>
         <div>
-          <h1 className="font-semibold text-sidebar-foreground">Life Manager</h1>
-          <p className="text-xs text-muted-foreground">Finance Module</p>
+          <h1 className="font-semibold text-sidebar-foreground">MK Digi</h1>
+          <p className="text-xs text-muted-foreground">Personal Finance</p>
         </div>
       </div>
+
+      {/* Quick actions */}
+      {(onQuickAdd || onOpenCommand) && (
+        <div className="px-3 pb-3 space-y-2">
+          {onQuickAdd && (
+            <Button
+              type="button"
+              size="sm"
+              className="w-full justify-start gap-2"
+              onClick={onQuickAdd}
+            >
+              <Plus aria-hidden="true" className="h-4 w-4" />
+              Quick Add
+            </Button>
+          )}
+          {onOpenCommand && (
+            <button
+              type="button"
+              onClick={onOpenCommand}
+              className="w-full flex items-center gap-2 rounded-lg border border-sidebar-border bg-sidebar-accent/40 px-2.5 py-1.5 text-xs text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/70 transition-colors"
+            >
+              <Search aria-hidden="true" className="h-3.5 w-3.5" />
+              <span className="flex-1 text-left">Jump to...</span>
+              <kbd className="rounded border border-sidebar-border bg-sidebar px-1 py-0.5 text-[10px] font-medium">
+                ⌘K
+              </kbd>
+            </button>
+          )}
+        </div>
+      )}
 
       <Separator className="bg-sidebar-border" />
 
@@ -122,21 +127,28 @@ export function SideRail() {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors group",
+                "relative flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150 active:scale-[0.98] group",
                 isActive
                   ? "bg-sidebar-accent text-sidebar-accent-foreground"
                   : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
               )}
             >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-primary transition-all duration-200 ease-out origin-center",
+                  isActive ? "opacity-100 scale-y-100" : "opacity-0 scale-y-0"
+                )}
+              />
               <item.icon
                 className={cn(
-                  "h-5 w-5",
-                  isActive ? "text-primary" : "text-sidebar-foreground/50"
+                  "h-5 w-5 transition-colors duration-150",
+                  isActive ? "text-primary" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
                 )}
               />
               <span className="font-medium text-sm">{item.label}</span>
               {isActive && (
-                <ChevronRight className="h-4 w-4 ml-auto text-primary" />
+                <ChevronRight className="h-4 w-4 ml-auto text-primary animate-drill-in" />
               )}
             </Link>
           );
@@ -162,17 +174,19 @@ export function SideRail() {
             </p>
           </div>
           <Button
+            type="button"
             variant="ghost"
             size="icon"
+            aria-label="Sign out"
+            title="Sign out"
             className="h-8 w-8 text-muted-foreground hover:text-destructive"
             onClick={() => logout()}
             disabled={isLoggingOut}
           >
-            <LogOut className="h-4 w-4" />
+            <LogOut aria-hidden="true" className="h-4 w-4" />
           </Button>
         </div>
       </div>
     </aside>
   );
 }
-

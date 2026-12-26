@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { format } from "date-fns";
+import { format, parseISO, isValid } from "date-fns";
 import { cn, formatCurrency } from "@/lib/utils";
 import { iconMap } from "@/lib/icons";
 import {
@@ -38,7 +38,7 @@ export function TransactionCard({
     needs: "bg-needs/15 text-needs",
     wants: "bg-wants/15 text-wants",
     savings: "bg-savings/15 text-savings",
-    investments: "bg-purple-500/15 text-purple-400",
+    investments: "bg-savings/15 text-savings",
   };
 
   // Main title: subcategory name if exists, otherwise category name
@@ -112,7 +112,11 @@ export function TransactionCard({
             {/* Meta row: Date + Account */}
             <div className="flex items-center gap-1.5 mt-1 text-[11px] text-muted-foreground">
               <span>
-                {format(new Date(transaction.transactionDate), "MMM d")}
+                {(() => {
+                  const raw: string | Date = transaction.transactionDate;
+                  const d = typeof raw === "string" ? parseISO(raw) : raw;
+                  return isValid(d) ? format(d, "MMM d") : "";
+                })()}
               </span>
               {transaction.account && (
                 <>
@@ -174,7 +178,7 @@ export function TransactionCard({
           <div className="flex items-center gap-1.5 shrink-0">
             <p
               className={cn(
-                "font-bold text-base tabular-nums text-right",
+                "font-bold text-base tabular-nums text-right privacy-blur",
                 isIncome ? "text-income" : "text-foreground"
               )}
             >

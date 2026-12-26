@@ -5,23 +5,34 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+export interface FormatCurrencyOptions {
+  /** Always show 2 decimals even for whole numbers (default: true). */
+  alwaysDecimals?: boolean;
+}
+
 /**
  * Formats a numeric value as INR currency using Indian digit grouping.
- * Shows no decimals for whole amounts (₹120) and 2 decimals when fractional (₹120.50).
+ * Always shows 2 decimal places by default (₹0.00, ₹24.00, ₹120.50).
+ * Pass `{ alwaysDecimals: false }` for tight spaces (e.g. chart center labels
+ * or narrow mobile summary strips) where whole numbers should drop `.00`.
  */
-export function formatCurrency(value: number | string): string {
+export function formatCurrency(
+  value: number | string,
+  options?: FormatCurrencyOptions
+): string {
   const numValue = typeof value === "string" ? parseFloat(value) : value;
   const safeValue = Number.isFinite(numValue) ? numValue : 0;
   const roundedAbs =
     Math.round((Math.abs(safeValue) + Number.EPSILON) * 100) / 100;
   const signed = safeValue < 0 && roundedAbs !== 0 ? -roundedAbs : roundedAbs;
-  const hasDecimals = !Number.isInteger(roundedAbs);
+  const alwaysDecimals = options?.alwaysDecimals ?? true;
+  const showDecimals = alwaysDecimals || !Number.isInteger(roundedAbs);
 
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    minimumFractionDigits: hasDecimals ? 2 : 0,
-    maximumFractionDigits: hasDecimals ? 2 : 0,
+    minimumFractionDigits: showDecimals ? 2 : 0,
+    maximumFractionDigits: showDecimals ? 2 : 0,
   }).format(signed);
 }
 

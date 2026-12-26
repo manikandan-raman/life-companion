@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import Link from "next/link";
-import { startOfMonth, endOfMonth } from "date-fns";
+import { startOfMonth, endOfMonth, getDaysInMonth, isSameMonth, format } from "date-fns";
 import { Plus, ChevronRight, Settings2 } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { BudgetProgress } from "@/components/finance/budget-progress";
@@ -16,16 +16,27 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSummary } from "@/hooks/use-transactions";
 import { useSpendingBreakdown } from "@/hooks/use-spending-breakdown";
+import { useAnimatedNumber } from "@/hooks/use-animated-number";
 import { mapToTransactionWithRelations } from "@/lib/transaction-mappers";
 import { formatCurrency } from "@/lib/utils";
 import type { TransactionWithRelations } from "@/types";
 
 export function DashboardClient() {
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [monthDirection, setMonthDirection] = useState<"next" | "prev" | null>(null);
+  const prevDateRef = useRef(currentDate);
   const [editingTransaction, setEditingTransaction] =
     useState<TransactionWithRelations | null>(null);
   const startDate = startOfMonth(currentDate);
   const endDate = endOfMonth(currentDate);
+
+  const handleMonthChange = (nextDate: Date) => {
+    setMonthDirection(
+      nextDate.getTime() >= prevDateRef.current.getTime() ? "next" : "prev"
+    );
+    prevDateRef.current = nextDate;
+    setCurrentDate(nextDate);
+  };
 
   const { data: summary, isLoading } = useSummary({
     startDate,
@@ -50,7 +61,7 @@ export function DashboardClient() {
     const arrow = isUp ? "↑" : "↓";
     return (
       <span
-        className={`text-[11px] font-medium px-1.5 py-0.5 rounded-full ${
+        className={`text-[11px] font-medium px-1.5 py-0.5 rounded-full whitespace-nowrap shrink-0 ${
           isGood
             ? "bg-income/15 text-income"
             : "bg-destructive/15 text-destructive"
@@ -61,12 +72,42 @@ export function DashboardClient() {
     );
   };
 
-  // Calculate donut chart percentage
-  const spentPercentage = useMemo(() => {
+  // Calculate donut chart percentage (keep raw % to detect overspending)
+  const rawSpentPercentage = useMemo(() => {
     if (!summary?.totalIncome || summary.totalIncome === 0) return 0;
-    const percentage = (summary.totalExpense / summary.totalIncome) * 100;
-    return Math.min(percentage, 100);
+    return (summary.totalExpense / summary.totalIncome) * 100;
   }, [summary]);
+  const spentPercentage = Math.min(rawSpentPercentage, 100);
+  const isOverIncome = rawSpentPercentage > 100;
+
+  const animatedIncome = useAnimatedNumber(summary?.totalIncome || 0);
+  const animatedExpense = useAnimatedNumber(summary?.totalExpense || 0);
+  const animatedBalance = useAnimatedNumber(summary?.balance || 0);
+  const animatedCenterPct = useAnimatedNumber(
+    isOverIncome
+      ? Math.round(rawSpentPercentage)
+      : spentPercentage > 0
+        ? Math.round(100 - spentPercentage)
+        : 100,
+    400
+  );
+
+  const monthKey = format(currentDate, "yyyy-MM");
+  const monthAnimClass =
+    monthDirection === "next"
+      ? "animate-month-next"
+      : monthDirection === "prev"
+        ? "animate-month-prev"
+        : "";
+
+  const isViewingCurrentMonth = isSameMonth(currentDate, new Date());
+  const daysLeftInMonth = isViewingCurrentMonth
+    ? Math.max(0, getDaysInMonth(currentDate) - new Date().getDate())
+    : null;
+
+  const needsPct = summary?.budgetPercentages?.needs ?? 50;
+  const wantsPct = summary?.budgetPercentages?.wants ?? 30;
+  const savingsPct = summary?.budgetPercentages?.savings ?? 20;
 
   // SVG donut chart parameters
   const size = 140;
@@ -84,56 +125,59 @@ export function DashboardClient() {
       <div className="px-4 py-5 md:px-6 space-y-6 max-w-4xl mx-auto">
         {/* Month Selector - Compact pill style */}
         <div className="flex items-center justify-center animate-card-enter">
-          <MonthPicker value={currentDate} onChange={setCurrentDate} />
+          <MonthPicker value={currentDate} onChange={handleMonthChange} />
         </div>
 
         {/* Consolidated Summary Card with Donut Chart */}
-        <div className="animate-card-enter" style={{ animationDelay: "50ms" }}>
+        <div
+          key={`hero-${monthKey}`}
+          className={`animate-card-enter ${monthAnimClass}`}
+          style={{ animationDelay: "50ms" }}
+        >
           {isLoading ? (
             <Skeleton className="h-48 rounded-3xl" />
           ) : (
-            <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-card via-card to-muted/20 border border-border/50 p-6 shadow-xl shadow-black/5">
+            <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-card via-card to-muted/20 border border-border/50 p-5 sm:p-6 shadow-xl shadow-black/5">
               {/* Subtle gradient overlay */}
               <div className="absolute inset-0 bg-linear-to-br from-primary/5 via-transparent to-transparent pointer-events-none" />
 
-              <div className="relative flex items-center justify-between gap-6">
+              <div className="relative flex items-center justify-between gap-4 sm:gap-6">
                 {/* Left side - Income & Spent */}
-                <div className="flex-1 space-y-5">
+                <div className="flex-1 min-w-0 space-y-4 sm:space-y-5">
                   {/* Income */}
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <div className="w-1 h-4 rounded-full bg-income" />
+                      <div className="w-1 h-4 rounded-full bg-income shrink-0" />
                       <span className="text-sm text-muted-foreground font-medium">
                         Income
                       </span>
                       {renderMomBadge(summary?.momChanges?.income, true)}
                     </div>
-                    <p className="text-3xl font-bold tracking-tight text-income tabular-nums">
-                      {formatAmount(summary?.totalIncome || 0)}
+                    <p className="text-[22px] sm:text-3xl font-bold tracking-tight text-income tabular-nums whitespace-nowrap privacy-blur">
+                      {formatAmount(animatedIncome)}
                     </p>
                   </div>
 
                   {/* Spent */}
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <div className="w-1 h-4 rounded-full bg-destructive" />
+                      <div className="w-1 h-4 rounded-full bg-destructive shrink-0" />
                       <span className="text-sm text-muted-foreground font-medium">
                         Spent
                       </span>
                       {renderMomBadge(summary?.momChanges?.expense, false)}
                     </div>
-                    <p className="text-2xl font-bold tracking-tight text-destructive tabular-nums">
-                      {formatAmount(summary?.totalExpense || 0)}
+                    <p className="text-xl sm:text-2xl font-bold tracking-tight text-destructive tabular-nums whitespace-nowrap privacy-blur">
+                      {formatAmount(animatedExpense)}
                     </p>
                   </div>
                 </div>
 
                 {/* Right side - Donut Chart */}
-                <div className="relative">
+                <div className="relative shrink-0 w-[112px] h-[112px] sm:w-[140px] sm:h-[140px]">
                   <svg
-                    width={size}
-                    height={size}
-                    className="transform -rotate-90"
+                    viewBox={`0 0 ${size} ${size}`}
+                    className="w-full h-full transform -rotate-90"
                   >
                     {/* Background circle */}
                     <circle
@@ -181,18 +225,18 @@ export function DashboardClient() {
                   {/* Center text */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
                     <span className="text-xs text-muted-foreground">
-                      Balance
+                      {isOverIncome ? "Over" : "Balance"}
                     </span>
                     <span
-                      className={`text-lg font-bold ${
-                        (summary?.balance || 0) >= 0
-                          ? "text-income"
-                          : "text-destructive"
+                      className={`text-lg font-bold tabular-nums ${
+                        isOverIncome
+                          ? "text-destructive"
+                          : (summary?.balance || 0) >= 0
+                            ? "text-income"
+                            : "text-destructive"
                       }`}
                     >
-                      {spentPercentage > 0
-                        ? `${Math.round(100 - spentPercentage)}%`
-                        : "100%"}
+                      {Math.round(animatedCenterPct)}%
                     </span>
                   </div>
                 </div>
@@ -200,8 +244,8 @@ export function DashboardClient() {
 
               {/* Balance bar at bottom */}
               <div className="mt-5 pt-4 border-t border-border/30">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm text-muted-foreground">
                       Monthly Balance
                     </span>
@@ -210,15 +254,22 @@ export function DashboardClient() {
                         Savings rate {summary?.savingsRate ?? 0}%
                       </span>
                     )}
+                    {daysLeftInMonth !== null && (
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                        {daysLeftInMonth === 0
+                          ? "Last day of month"
+                          : `${daysLeftInMonth}d left`}
+                      </span>
+                    )}
                   </div>
                   <span
-                    className={`text-lg font-bold tabular-nums ${
+                    className={`text-lg font-bold tabular-nums privacy-blur ${
                       (summary?.balance || 0) >= 0
                         ? "text-primary"
                         : "text-destructive"
                     }`}
                   >
-                    {formatAmount(summary?.balance || 0)}
+                    {formatAmount(animatedBalance)}
                   </span>
                 </div>
               </div>
@@ -269,19 +320,19 @@ export function DashboardClient() {
               <>
                 <BudgetProgress
                   type="needs"
-                  label="Needs (50%)"
+                  label={`Needs (${needsPct}%)`}
                   current={summary?.needs.current || 0}
                   goal={summary?.needs.goal || 0}
                 />
                 <BudgetProgress
                   type="wants"
-                  label="Wants (30%)"
+                  label={`Wants (${wantsPct}%)`}
                   current={summary?.wants.current || 0}
                   goal={summary?.wants.goal || 0}
                 />
                 <BudgetProgress
                   type="savings"
-                  label="Savings (20%)"
+                  label={`Savings (${savingsPct}%)`}
                   current={
                     (summary?.savings.current || 0) +
                     (summary?.investments?.current || 0)

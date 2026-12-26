@@ -123,7 +123,7 @@ export function AssetCard({
           </div>
           <div className="flex items-center gap-2">
             <div className="text-right">
-              <p className="font-semibold text-lg">{formatAmount(currentValue)}</p>
+              <p className="font-semibold text-lg privacy-blur tabular-nums">{formatAmount(currentValue)}</p>
               <div
                 className={cn(
                   "flex items-center justify-end gap-1 text-xs",
@@ -164,11 +164,15 @@ export function AssetCard({
         </div>
         {purchaseValue > 0 && (
           <div className="mt-3 pt-3 border-t border-border/50 flex justify-between text-xs text-muted-foreground">
-            <span>Invested: {formatAmount(purchaseValue)}</span>
+            <span>
+              Invested:{" "}
+              <span className="privacy-blur tabular-nums">{formatAmount(purchaseValue)}</span>
+            </span>
             <span
               className={isPositive ? "text-emerald-600" : "text-red-500"}
             >
-              {isPositive ? "Gain" : "Loss"}: {formatAmount(Math.abs(returns))}
+              {isPositive ? "Gain" : "Loss"}:{" "}
+              <span className="privacy-blur tabular-nums">{formatAmount(Math.abs(returns))}</span>
             </span>
           </div>
         )}

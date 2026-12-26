@@ -66,7 +66,7 @@ export function SummaryCard({
       <div className="relative flex items-start justify-between">
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground font-medium">{title}</p>
-          <p className={cn("text-2xl font-bold tracking-tight", amountStyles[variant])}>
+          <p className={cn("text-2xl font-bold tracking-tight tabular-nums privacy-blur", amountStyles[variant])}>
             {formatAmount(amount)}
           </p>
           {subtitle && (

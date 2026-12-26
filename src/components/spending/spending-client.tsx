@@ -197,7 +197,7 @@ export function SpendingClient() {
             <div className="rounded-2xl overflow-hidden bg-card border border-border/50">
               <div className="p-5 pb-2 text-center">
                 <p className="text-sm text-muted-foreground">Total Spent</p>
-                <p className="text-3xl font-bold tracking-tight text-foreground mt-0.5">
+                <p className="text-3xl font-bold tracking-tight text-foreground mt-0.5 privacy-blur tabular-nums">
                   {formatINR(totalSpending)}
                 </p>
               </div>
@@ -232,7 +232,7 @@ export function SpendingClient() {
                     </p>
                     <p
                       className={cn(
-                        "text-sm font-semibold mt-0.5",
+                        "text-sm font-semibold mt-0.5 privacy-blur tabular-nums",
                         s.key === "needs" && "text-needs",
                         s.key === "wants" && "text-wants",
                         s.key === "savings" && "text-savings"
@@ -340,7 +340,7 @@ function CategorySection({
             <p className="text-sm font-medium text-foreground truncate">
               {category.name}
             </p>
-            <span className="text-sm font-semibold text-foreground tabular-nums shrink-0">
+            <span className="text-sm font-semibold text-foreground tabular-nums shrink-0 privacy-blur">
               {formatCurrency(category.amount)}
             </span>
           </div>
@@ -425,7 +425,7 @@ function SubCategoryRow({
               : "0%"}
           </span>
         </div>
-        <span className="text-sm font-medium text-foreground tabular-nums shrink-0">
+        <span className="text-sm font-medium text-foreground tabular-nums shrink-0 privacy-blur">
           {formatCurrency(sub.amount)}
         </span>
       </CollapsibleTrigger>

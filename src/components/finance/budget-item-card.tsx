@@ -150,7 +150,7 @@ export function BudgetItemCard({
             <div className="text-right">
               <p
                 className={cn(
-                  "font-bold text-base tabular-nums",
+                  "font-bold text-base tabular-nums privacy-blur",
                   isPayment && item.status === "paid" && "text-muted-foreground line-through",
                   isPayment && item.status === "overdue" && "text-destructive",
                   isLimit && isOverBudget && "text-destructive"
@@ -174,7 +174,7 @@ export function BudgetItemCard({
                 <span className="whitespace-nowrap">Due on {getDueText()}</span>
               )}
               {isLimit && (
-                <span className={cn(isOverBudget && "text-destructive")}>
+                <span className={cn("privacy-blur tabular-nums", isOverBudget && "text-destructive")}>
                   {formatAmount(spentAmount)} spent
                 </span>
               )}
@@ -190,7 +190,7 @@ export function BudgetItemCard({
                 </p>
               ) : isLimit ? (
                 <p className={cn(
-                  "text-xs whitespace-nowrap",
+                  "text-xs whitespace-nowrap privacy-blur tabular-nums",
                   isOverBudget ? "text-destructive" : "text-muted-foreground"
                 )}>
                   {formatAmount(budgetAmount - spentAmount)} {isOverBudget ? "over" : "left"}
@@ -242,7 +242,7 @@ export function BudgetItemCard({
             />
             <div className="flex justify-between mt-1 text-[10px] text-muted-foreground">
               <span>{Math.round(progressPercentage)}% used</span>
-              <span>{formatAmount(budgetAmount)} budget</span>
+              <span className="privacy-blur tabular-nums">{formatAmount(budgetAmount)} budget</span>
             </div>
           </div>
         )}

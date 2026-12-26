@@ -104,7 +104,7 @@ function SpendingItem({
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <span className="text-sm font-semibold text-foreground tabular-nums">
+        <span className="text-sm font-semibold text-foreground tabular-nums privacy-blur">
           {formatCurrency(amount)}
         </span>
         {hasChildren && (
@@ -123,6 +123,9 @@ export function SpendingBreakdown({
 }: SpendingBreakdownProps) {
   const [selectedCategory, setSelectedCategory] =
     useState<CategorySpending | null>(null);
+  const [drillDirection, setDrillDirection] = useState<"in" | "back" | null>(
+    null
+  );
 
   // Prepare chart data and colors
   const { chartData, colorMap, colors } = useMemo(() => {
@@ -167,12 +170,14 @@ export function SpendingBreakdown({
   // Handle category click
   const handleCategoryClick = (category: CategorySpending) => {
     if (category.subCategories.length > 0) {
+      setDrillDirection("in");
       setSelectedCategory(category);
     }
   };
 
   // Handle back button
   const handleBack = () => {
+    setDrillDirection("back");
     setSelectedCategory(null);
   };
 
@@ -296,7 +301,14 @@ export function SpendingBreakdown({
       )}
 
       {/* Chart Section */}
-      <div className="p-4 pt-2">
+      <div
+        key={selectedCategory?.id || "all-categories"}
+        className={cn(
+          "p-4 pt-2",
+          drillDirection === "in" && "animate-drill-in",
+          drillDirection === "back" && "animate-drill-back"
+        )}
+      >
         <div className="relative animate-fade-in">
           <DonutChart
             data={chartData}
@@ -305,8 +317,8 @@ export function SpendingBreakdown({
             valueFormatter={(value) => formatCurrency(value)}
             colors={colors}
             showLabel={true}
-            label={formatAmount(displayTotal)}
-            className="h-52 [&_text]:fill-foreground"
+            label={formatAmount(displayTotal, { alwaysDecimals: false })}
+            className="h-52 [&_text]:fill-foreground privacy-blur-chart"
             customTooltip={(props) => (
               <CustomTooltip {...props} colorMap={colorMap} />
             )}
@@ -357,7 +369,10 @@ export function SpendingBreakdown({
                 : `${categories.length} categories`}
             </span>
             <span className="font-semibold text-foreground">
-              Total: {formatAmount(displayTotal)}
+              Total:{" "}
+              <span className="privacy-blur tabular-nums">
+                {formatAmount(displayTotal)}
+              </span>
             </span>
           </div>
         </div>

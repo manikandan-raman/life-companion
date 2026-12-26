@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { startOfMonth, endOfMonth, parseISO, format, isValid } from "date-fns";
+import { startOfMonth, endOfMonth, parseISO, format, isValid, isToday, isYesterday } from "date-fns";
 import {
   Plus,
   Search,
@@ -51,6 +51,14 @@ function parseDateParam(value: string | null): Date | null {
   if (!value) return null;
   const parsed = parseISO(value);
   return isValid(parsed) ? parsed : null;
+}
+
+function formatGroupDateHeading(dateStr: string): string {
+  const parsed = parseISO(dateStr);
+  if (!isValid(parsed)) return dateStr;
+  if (isToday(parsed)) return "Today";
+  if (isYesterday(parsed)) return "Yesterday";
+  return format(parsed, "EEE, d MMM");
 }
 
 export function TransactionsClient() {
@@ -386,9 +394,15 @@ export function TransactionsClient() {
           </Button>
         </div>
 
-        {/* Advanced Filters (Account, Category, Sub-category, Custom Date Range) */}
-        {showAdvanced && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 p-3.5 rounded-xl bg-muted/30 border border-border/50">
+        {/* Advanced Filters (smooth CSS grid-rows accordion) */}
+        <div
+          className="accordion-grid"
+          data-open={showAdvanced}
+          aria-hidden={!showAdvanced}
+          inert={!showAdvanced}
+        >
+          <div className="accordion-inner">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 p-3.5 rounded-xl bg-muted/30 border border-border/50">
             <div className="space-y-1.5">
               <Label htmlFor="filter-account" className="text-xs text-muted-foreground">
                 Account
@@ -482,17 +496,19 @@ export function TransactionsClient() {
                 value={customTo}
                 onChange={(e) => setCustomTo(e.target.value)}
                 className="appearance-none"
+                tabIndex={showAdvanced ? 0 : -1}
               />
             </div>
+            </div>
           </div>
-        )}
+        </div>
 
         {/* Active Filters */}
         {hasActiveFilters && (
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs text-muted-foreground">Filters:</span>
             {isCustomRange && (
-              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6">
+              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
                 <span>
                   {customFrom} → {customTo}
                 </span>
@@ -510,7 +526,7 @@ export function TransactionsClient() {
               </Badge>
             )}
             {transactionType !== "all" && (
-              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6">
+              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
                 <span className="capitalize">{transactionType}</span>
                 <button
                   type="button"
@@ -523,7 +539,7 @@ export function TransactionsClient() {
               </Badge>
             )}
             {selectedAccountId !== "all" && (
-              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6">
+              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
                 <span>{activeAccountName || "Account"}</span>
                 <button
                   type="button"
@@ -536,7 +552,7 @@ export function TransactionsClient() {
               </Badge>
             )}
             {selectedCategoryId !== "all" && (
-              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6">
+              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
                 <span>{selectedCategory?.name || "Category"}</span>
                 <button
                   type="button"
@@ -549,7 +565,7 @@ export function TransactionsClient() {
               </Badge>
             )}
             {selectedSubCategoryId !== "all" && (
-              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6">
+              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
                 <span>{activeSubCategoryName || "Sub-category"}</span>
                 <button
                   type="button"
@@ -562,7 +578,7 @@ export function TransactionsClient() {
               </Badge>
             )}
             {debouncedSearch && (
-              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6">
+              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
                 <span>&quot;{debouncedSearch}&quot;</span>
                 <button
                   type="button"
@@ -589,49 +605,66 @@ export function TransactionsClient() {
 
         {/* Summary Strip */}
         {!isLoading && totalTransactions > 0 && (
-          <div className="grid grid-cols-3 gap-3">
-            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-income/5 border border-income/10">
-              <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-income/15">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-2.5 p-2.5 sm:p-3 rounded-xl bg-income/5 border border-income/10 min-w-0">
+              <div className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg bg-income/15 shrink-0">
                 <TrendingUp className="h-4 w-4 text-income" />
               </div>
-              <div>
-                <p className="text-[11px] text-muted-foreground font-medium">
+              <div className="min-w-0">
+                <p className="text-[11px] text-muted-foreground font-medium truncate">
                   Income
                 </p>
-                <p className="text-sm font-semibold text-income tabular-nums">
-                  {formatCurrency(summary.income)}
+                <p className="text-xs sm:text-sm font-semibold text-income tabular-nums truncate privacy-blur">
+                  <span className="sm:hidden">
+                    {formatCurrency(summary.income, { alwaysDecimals: false })}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {formatCurrency(summary.income)}
+                  </span>
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-destructive/5 border border-destructive/10">
-              <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-destructive/15">
+            <div className="flex items-center gap-2 sm:gap-2.5 p-2.5 sm:p-3 rounded-xl bg-destructive/5 border border-destructive/10 min-w-0">
+              <div className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg bg-destructive/15 shrink-0">
                 <TrendingDown className="h-4 w-4 text-destructive" />
               </div>
-              <div>
-                <p className="text-[11px] text-muted-foreground font-medium">
+              <div className="min-w-0">
+                <p className="text-[11px] text-muted-foreground font-medium truncate">
                   Expenses
                 </p>
-                <p className="text-sm font-semibold text-destructive tabular-nums">
-                  {formatCurrency(summary.expense)}
+                <p className="text-xs sm:text-sm font-semibold text-destructive tabular-nums truncate privacy-blur">
+                  <span className="sm:hidden">
+                    {formatCurrency(summary.expense, { alwaysDecimals: false })}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {formatCurrency(summary.expense)}
+                  </span>
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-primary/5 border border-primary/10">
-              <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/15">
+            <div className="flex items-center gap-2 sm:gap-2.5 p-2.5 sm:p-3 rounded-xl bg-primary/5 border border-primary/10 min-w-0">
+              <div className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg bg-primary/15 shrink-0">
                 <Wallet className="h-4 w-4 text-primary" />
               </div>
-              <div>
-                <p className="text-[11px] text-muted-foreground font-medium">
+              <div className="min-w-0">
+                <p className="text-[11px] text-muted-foreground font-medium truncate">
                   Balance
                 </p>
                 <p
                   className={cn(
-                    "text-sm font-semibold tabular-nums",
+                    "text-xs sm:text-sm font-semibold tabular-nums truncate privacy-blur",
                     summary.balance >= 0 ? "text-income" : "text-destructive"
                   )}
                 >
                   {summary.balance >= 0 ? "" : "-"}
-                  {formatCurrency(Math.abs(summary.balance))}
+                  <span className="sm:hidden">
+                    {formatCurrency(Math.abs(summary.balance), {
+                      alwaysDecimals: false,
+                    })}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {formatCurrency(Math.abs(summary.balance))}
+                  </span>
                 </p>
               </div>
             </div>
@@ -705,50 +738,65 @@ export function TransactionsClient() {
           </Card>
         ) : (
           <div className="space-y-6">
-            {groups.map(({ date, transactions }, groupIndex) => (
-              <div
-                key={date}
-                className="space-y-2"
-                style={{
-                  animation: `slideUp 0.3s ease-out ${groupIndex * 0.05}s both`,
-                }}
-              >
-                {/* Transaction Cards */}
-                <div className="space-y-2">
-                  {transactions.map((transaction, index) => {
-                    const mapped = mapToTransactionWithRelations(transaction);
-                    return (
-                      <div
-                        key={transaction.id}
-                        style={{
-                          animation: `slideUp 0.3s ease-out ${
-                            groupIndex * 0.05 + index * 0.03
-                          }s both`,
-                        }}
-                      >
-                        <TransactionCard
-                          transaction={mapped}
-                          onClick={() => setEditingTransaction(mapped)}
-                        />
-                      </div>
-                    );
-                  })}
+            {groups.map(({ date, transactions }, groupIndex) => {
+              const dayNetPaise = transactions.reduce((acc, t) => {
+                const amt =
+                  typeof t.amount === "string" ? parseFloat(t.amount) : t.amount;
+                const paise = Number.isFinite(amt) ? Math.round(amt * 100) : 0;
+                return t.type === "income" ? acc + paise : acc - paise;
+              }, 0);
+              const dayNet = dayNetPaise / 100;
+
+              return (
+                <div
+                  key={date}
+                  className="space-y-2"
+                  style={{
+                    animation: `slideUp 0.3s ease-out ${groupIndex * 0.05}s both`,
+                  }}
+                >
+                  {/* Sticky Date Header with Daily Subtotal */}
+                  <div className="sticky top-[61px] md:top-[57px] z-10 -mx-1 px-1 py-1.5 bg-background/90 backdrop-blur-md flex items-center justify-between border-b border-border/30">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {formatGroupDateHeading(date)}
+                    </span>
+                    <span
+                      className={cn(
+                        "text-xs font-semibold tabular-nums privacy-blur",
+                        dayNet >= 0 ? "text-income" : "text-muted-foreground"
+                      )}
+                    >
+                      {dayNet >= 0 ? "+" : "-"}
+                      {formatCurrency(Math.abs(dayNet))}
+                    </span>
+                  </div>
+
+                  {/* Transaction Cards */}
+                  <div className="space-y-2">
+                    {transactions.map((transaction, index) => {
+                      const mapped = mapToTransactionWithRelations(transaction);
+                      return (
+                        <div
+                          key={transaction.id}
+                          style={{
+                            animation: `slideUp 0.3s ease-out ${
+                              groupIndex * 0.05 + index * 0.03
+                            }s both`,
+                          }}
+                        >
+                          <TransactionCard
+                            transaction={mapped}
+                            onClick={() => setEditingTransaction(mapped)}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
-
-        {/* Floating Action Button - Mobile */}
-        <Link href="/transactions/new" className="md:hidden">
-          <Button
-            size="lg"
-            aria-label="Add transaction"
-            className="fixed right-4 bottom-24 h-14 w-14 rounded-full shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all hover:scale-105"
-          >
-            <Plus className="h-6 w-6" />
-          </Button>
-        </Link>
       </div>
 
       <EditTransactionDialog

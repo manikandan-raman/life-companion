@@ -125,7 +125,7 @@ export default function AccountsPage() {
         <Card className="bg-primary/5 border-primary/20">
           <CardContent className="py-6 text-center">
             <p className="text-sm text-muted-foreground mb-1">Total Balance</p>
-            <p className="text-3xl font-bold text-primary">
+            <p className="text-3xl font-bold text-primary privacy-blur tabular-nums">
               {formatAmount(totalBalance)}
             </p>
           </CardContent>

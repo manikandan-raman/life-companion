@@ -155,7 +155,7 @@ export function BudgetsClient() {
                     <Target className="h-4 w-4" />
                     Budgeted
                   </div>
-                  <p className="text-2xl font-bold mt-1">
+                  <p className="text-2xl font-bold mt-1 privacy-blur tabular-nums">
                     {formatCurrency(summary.limits.total)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
@@ -171,7 +171,7 @@ export function BudgetsClient() {
                     <Receipt className="h-4 w-4" />
                     Payments Due
                   </div>
-                  <p className="text-2xl font-bold mt-1">
+                  <p className="text-2xl font-bold mt-1 privacy-blur tabular-nums">
                     {formatCurrency(summary.payments.unpaidAmount)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
@@ -186,7 +186,7 @@ export function BudgetsClient() {
                     <Check className="h-4 w-4" />
                     Paid
                   </div>
-                  <p className="text-2xl font-bold mt-1 text-green-600">
+                  <p className="text-2xl font-bold mt-1 text-green-600 privacy-blur tabular-nums">
                     {formatCurrency(summary.payments.paidAmount)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">

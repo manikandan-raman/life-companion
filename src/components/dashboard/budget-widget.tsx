@@ -111,7 +111,7 @@ export function BudgetWidget() {
               <div className="flex items-center gap-4">
                 <span className="text-muted-foreground">
                   Payments due:{" "}
-                  <span className="text-foreground font-medium">
+                  <span className="text-foreground font-medium privacy-blur tabular-nums">
                     {formatAmount(summary.payments.unpaidAmount)}
                   </span>
                 </span>
@@ -184,7 +184,7 @@ export function BudgetWidget() {
                   <div className="flex items-center gap-2 shrink-0">
                     <span
                       className={cn(
-                        "font-semibold text-sm",
+                        "font-semibold text-sm privacy-blur tabular-nums",
                         item.status === "overdue" && "text-destructive"
                       )}
                     >

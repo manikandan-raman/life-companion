@@ -200,16 +200,16 @@ function LimitItem({ item, formatAmount }: LimitItemProps) {
             {item.name}
           </span>
         </div>
-        <div className="text-right shrink-0">
+        <div className="text-right shrink-0 privacy-blur">
           <span
             className={cn(
-              "font-semibold text-sm",
+              "font-semibold text-sm tabular-nums",
               isOverBudget && "text-destructive"
             )}
           >
             {formatAmount(spentAmount)}
           </span>
-          <span className="text-muted-foreground text-xs ml-1">
+          <span className="text-muted-foreground text-xs ml-1 tabular-nums">
             / {formatAmount(budgetAmount)}
           </span>
         </div>
@@ -222,7 +222,7 @@ function LimitItem({ item, formatAmount }: LimitItemProps) {
 
       <div className="flex justify-between mt-1.5 text-xs text-muted-foreground">
         <span>{Math.round(percentage)}% used</span>
-        <span className={cn(isOverBudget && "text-destructive")}>
+        <span className={cn("privacy-blur", isOverBudget && "text-destructive")}>
           {isOverBudget
             ? `${formatAmount(Math.abs(remaining))} over`
             : `${formatAmount(remaining)} left`}

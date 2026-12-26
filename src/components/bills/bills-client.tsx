@@ -145,7 +145,7 @@ export function BillsClient() {
                   <Receipt className="h-4 w-4" />
                   Total Due
                 </div>
-                <p className="text-2xl font-bold mt-1">
+                <p className="text-2xl font-bold mt-1 privacy-blur tabular-nums">
                   {formatCurrency(summary.unpaidAmount)}
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -160,7 +160,7 @@ export function BillsClient() {
                   <Check className="h-4 w-4" />
                   Paid
                 </div>
-                <p className="text-2xl font-bold mt-1 text-green-600">
+                <p className="text-2xl font-bold mt-1 text-green-600 privacy-blur tabular-nums">
                   {formatCurrency(summary.paidAmount)}
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -191,7 +191,7 @@ export function BillsClient() {
                   Total Bills
                 </div>
                 <p className="text-2xl font-bold mt-1">{summary.total}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5 privacy-blur tabular-nums">
                   {formatCurrency(summary.totalAmount)} total
                 </p>
               </CardContent>

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { format } from "date-fns";
+import { format, isSameDay, subDays } from "date-fns";
 import { CalendarIcon, Loader2 } from "lucide-react";
 import { transactionSchema } from "@/schemas/transaction";
 import { useCategories, useAccounts } from "@/hooks/use-accounts";
@@ -49,7 +49,34 @@ interface TransactionFormProps {
   submitLabel?: string;
 }
 
-const TRANSACTION_TYPES: TransactionType[] = ["income", "needs", "wants", "savings", "investments"];
+const TRANSACTION_TYPES: TransactionType[] = ["needs", "wants", "income", "savings", "investments"];
+
+const TYPE_PILL_ACTIVE_STYLES: Record<TransactionType, string> = {
+  income: "bg-income/20 text-income border-income/40",
+  needs: "bg-needs/20 text-needs border-needs/40",
+  wants: "bg-wants/20 text-wants border-wants/40",
+  savings: "bg-savings/20 text-savings border-savings/40",
+  investments: "bg-savings/20 text-savings border-savings/40",
+};
+
+function inferTypeFromCategoryName(categoryName: string): TransactionType | null {
+  const lower = categoryName.toLowerCase();
+  if (lower.includes("salary") || lower.includes("income")) return "income";
+  if (lower.includes("investment")) return "investments";
+  if (lower.includes("saving")) return "savings";
+  if (
+    lower.includes("dining") ||
+    lower.includes("entertainment") ||
+    lower.includes("shopping") ||
+    lower.includes("personal care") ||
+    lower.includes("travel") ||
+    lower.includes("hobbies") ||
+    lower.includes("festival")
+  ) {
+    return "wants";
+  }
+  return "needs";
+}
 
 export function TransactionForm({
   defaultValues,
@@ -122,82 +149,53 @@ export function TransactionForm({
   const selectedCategory = categories?.find((c) => c.id === selectedCategoryId);
   const subCategoriesForCategory = selectedCategory?.subCategories || [];
 
-  // Reset sub-category when category changes
-  const handleCategoryChange = (categoryId: string) => {
-    setValue("categoryId", categoryId);
+  // Reset sub-category and auto-suggest transaction type (when creating) on category change
+  const handleCategoryChange = (nextCategoryId: string) => {
+    setValue("categoryId", nextCategoryId, { shouldValidate: true });
     setValue("subCategoryId", null);
+
+    if (!isEditMode) {
+      const cat = categories?.find((c) => c.id === nextCategoryId);
+      if (cat) {
+        const suggested = inferTypeFromCategoryName(cat.name);
+        if (suggested) setValue("type", suggested);
+      }
+    }
   };
+
+  const today = new Date();
+  const quickDates = [
+    { label: "Today", date: today },
+    { label: "Yesterday", date: subDays(today, 1) },
+    { label: "Day before", date: subDays(today, 2) },
+  ];
+
+  const [shakeKey, setShakeKey] = useState(0);
 
   const handleFormSubmit: SubmitHandler<FormValues> = async (data) => {
     await onSubmit(data);
   };
 
+  const handleInvalid = () => {
+    setShakeKey((k) => k + 1);
+  };
+
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} noValidate className="space-y-6">
-      {/* Type & Account - Side by Side */}
-      <div className="grid grid-cols-2 gap-4">
-        {/* Transaction Type */}
-        <div className="space-y-2 min-w-0">
-          <Label htmlFor={typeId}>Type</Label>
-          <Select
-            value={selectedType}
-            onValueChange={(value) => setValue("type", value as TransactionType)}
-          >
-            <SelectTrigger
-              id={typeId}
-              aria-invalid={!!errors.type}
-              aria-describedby={errors.type ? typeErrorId : undefined}
-              className={cn("w-full", errors.type && "border-destructive")}
-            >
-              <SelectValue placeholder="Select type" />
-            </SelectTrigger>
-            <SelectContent>
-              {TRANSACTION_TYPES.map((type) => (
-                <SelectItem key={type} value={type}>
-                  {TRANSACTION_TYPE_LABELS[type]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {errors.type && (
-            <p id={typeErrorId} role="alert" className="text-sm text-destructive">
-              {errors.type.message}
-            </p>
-          )}
-        </div>
-
-        {/* Account */}
-        <div className="space-y-2 min-w-0">
-          <Label htmlFor={accountId}>Account</Label>
-          <Select
-            value={watch("accountId") || "none"}
-            onValueChange={(value) =>
-              setValue("accountId", value === "none" ? null : value)
-            }
-            disabled={accountsLoading}
-          >
-            <SelectTrigger id={accountId} className="w-full">
-              <SelectValue placeholder="Select account" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">No account</SelectItem>
-              {accounts?.map((account) => (
-                <SelectItem key={account.id} value={account.id}>
-                  {account.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      {/* Amount */}
-      <div className="space-y-2">
+    <form
+      onSubmit={handleSubmit(handleFormSubmit, handleInvalid)}
+      noValidate
+      className="space-y-5"
+    >
+      {/* Amount (first & prominent for fast entry) */}
+      <div
+        key={errors.amount ? `amt-err-${shakeKey}` : "amt"}
+        className={cn("space-y-2", errors.amount && shakeKey > 0 && "animate-shake")}
+      >
         <Label htmlFor={amountId}>Amount</Label>
         <div className="relative">
           <span
             aria-hidden="true"
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xl font-semibold text-muted-foreground"
           >
             ₹
           </span>
@@ -207,9 +205,13 @@ export function TransactionForm({
             inputMode="decimal"
             step="0.01"
             placeholder="0.00"
+            autoFocus={!isEditMode}
             aria-invalid={!!errors.amount}
             aria-describedby={errors.amount ? amountErrorId : undefined}
-            className={cn("pl-8 text-lg", errors.amount && "border-destructive")}
+            className={cn(
+              "pl-9 h-12 text-2xl font-bold tabular-nums",
+              errors.amount && "border-destructive"
+            )}
             {...register("amount", { valueAsNumber: true })}
           />
         </div>
@@ -220,10 +222,79 @@ export function TransactionForm({
         )}
       </div>
 
+      {/* Date with quick chips */}
+      <div className="space-y-2">
+        <Label htmlFor={dateId}>Date</Label>
+        <div className="flex flex-wrap gap-1.5">
+          {quickDates.map((qd) => {
+            const active = selectedDate ? isSameDay(selectedDate, qd.date) : false;
+            return (
+              <Button
+                key={qd.label}
+                type="button"
+                size="sm"
+                variant={active ? "secondary" : "outline"}
+                aria-pressed={active}
+                onClick={() =>
+                  setValue("transactionDate", qd.date, { shouldValidate: true })
+                }
+                className={cn(
+                  "h-8 px-3 rounded-full text-xs transition-all duration-150 active:scale-95",
+                  active && "border-primary/40 text-primary bg-primary/10"
+                )}
+              >
+                {qd.label}
+              </Button>
+            );
+          })}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                id={dateId}
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-invalid={!!errors.transactionDate}
+                aria-describedby={errors.transactionDate ? dateErrorId : undefined}
+                className={cn(
+                  "h-8 px-3 rounded-full text-xs font-normal flex-1 min-w-[140px] justify-start",
+                  !selectedDate && "text-muted-foreground",
+                  errors.transactionDate && "border-destructive"
+                )}
+              >
+                <CalendarIcon aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                {selectedDate ? format(selectedDate, "d MMM yyyy") : "Pick a date"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={selectedDate}
+                onSelect={(date) =>
+                  date && setValue("transactionDate", date, { shouldValidate: true })
+                }
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+        {errors.transactionDate && (
+          <p id={dateErrorId} role="alert" className="text-sm text-destructive">
+            {errors.transactionDate.message}
+          </p>
+        )}
+      </div>
+
       {/* Category & Sub-category - Side by Side */}
       <div className="grid grid-cols-2 gap-4">
         {/* Category */}
-        <div className="space-y-2 min-w-0">
+        <div
+          key={errors.categoryId ? `cat-err-${shakeKey}` : "cat"}
+          className={cn(
+            "space-y-2 min-w-0",
+            errors.categoryId && shakeKey > 0 && "animate-shake"
+          )}
+        >
           <Label htmlFor={categoryId}>Category</Label>
           <Select
             value={selectedCategoryId}
@@ -278,41 +349,64 @@ export function TransactionForm({
         </div>
       </div>
 
-      {/* Date */}
+      {/* Transaction Type - Segmented Pills */}
       <div className="space-y-2">
-        <Label htmlFor={dateId}>Date</Label>
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              id={dateId}
-              type="button"
-              variant="outline"
-              aria-invalid={!!errors.transactionDate}
-              aria-describedby={errors.transactionDate ? dateErrorId : undefined}
-              className={cn(
-                "w-full justify-start text-left font-normal text-base md:text-sm",
-                !selectedDate && "text-muted-foreground",
-                errors.transactionDate && "border-destructive"
-              )}
-            >
-              <CalendarIcon aria-hidden="true" className="mr-2 h-4 w-4" />
-              {selectedDate ? format(selectedDate, "PPP") : "Pick a date"}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
-            <Calendar
-              mode="single"
-              selected={selectedDate}
-              onSelect={(date) => date && setValue("transactionDate", date)}
-              initialFocus
-            />
-          </PopoverContent>
-        </Popover>
-        {errors.transactionDate && (
-          <p id={dateErrorId} role="alert" className="text-sm text-destructive">
-            {errors.transactionDate.message}
+        <Label id={typeId}>Type</Label>
+        <div
+          role="group"
+          aria-labelledby={typeId}
+          aria-describedby={errors.type ? typeErrorId : undefined}
+          className="flex flex-wrap gap-1.5"
+        >
+          {TRANSACTION_TYPES.map((type) => {
+            const active = selectedType === type;
+            return (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setValue("type", type, { shouldValidate: true })}
+                className={cn(
+                  "px-3 py-1.5 rounded-full text-xs font-medium border transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  active
+                    ? TYPE_PILL_ACTIVE_STYLES[type]
+                    : "border-border bg-muted/30 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                )}
+              >
+                {TRANSACTION_TYPE_LABELS[type]}
+              </button>
+            );
+          })}
+        </div>
+        {errors.type && (
+          <p id={typeErrorId} role="alert" className="text-sm text-destructive">
+            {errors.type.message}
           </p>
         )}
+      </div>
+
+      {/* Account */}
+      <div className="space-y-2 min-w-0">
+        <Label htmlFor={accountId}>Account</Label>
+        <Select
+          value={watch("accountId") || "none"}
+          onValueChange={(value) =>
+            setValue("accountId", value === "none" ? null : value)
+          }
+          disabled={accountsLoading}
+        >
+          <SelectTrigger id={accountId} className="w-full">
+            <SelectValue placeholder="Select account" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">No account</SelectItem>
+            {accounts?.map((account) => (
+              <SelectItem key={account.id} value={account.id}>
+                {account.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Description */}

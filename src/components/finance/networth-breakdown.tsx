@@ -105,7 +105,7 @@ export function NetWorthBreakdown({
           <TabsContent value="overview" className="mt-4">
             <div className="space-y-4">
               <BarChart
-                className="h-48 [&_text]:fill-foreground"
+                className="h-48 [&_text]:fill-foreground privacy-blur-chart"
                 data={comparisonData}
                 index="name"
                 categories={["value"]}
@@ -117,7 +117,7 @@ export function NetWorthBreakdown({
               <div className="grid grid-cols-3 gap-4 text-center">
                 <div className="p-3 rounded-lg bg-emerald-500/10">
                   <p className="text-xs text-muted-foreground">Total Assets</p>
-                  <p className="text-lg font-semibold text-emerald-600">
+                  <p className="text-lg font-semibold text-emerald-600 privacy-blur tabular-nums">
                     {valueFormatter(data.totalAssets)}
                   </p>
                 </div>
@@ -125,14 +125,14 @@ export function NetWorthBreakdown({
                   <p className="text-xs text-muted-foreground">
                     Total Liabilities
                   </p>
-                  <p className="text-lg font-semibold text-rose-600">
+                  <p className="text-lg font-semibold text-rose-600 privacy-blur tabular-nums">
                     {valueFormatter(data.totalLiabilities)}
                   </p>
                 </div>
                 <div className="p-3 rounded-lg bg-blue-500/10">
                   <p className="text-xs text-muted-foreground">Net Worth</p>
                   <p
-                    className={`text-lg font-semibold ${
+                    className={`text-lg font-semibold privacy-blur tabular-nums ${
                       data.netWorth >= 0 ? "text-blue-600" : "text-rose-600"
                     }`}
                   >
@@ -147,7 +147,7 @@ export function NetWorthBreakdown({
             {hasAssets ? (
               <div>
                 <DonutChart
-                  className="h-48 [&_text]:fill-foreground"
+                  className="h-48 [&_text]:fill-foreground privacy-blur-chart"
                   data={data.assetsByType}
                   category="value"
                   index="type"
@@ -191,7 +191,7 @@ export function NetWorthBreakdown({
             {hasLiabilities ? (
               <div>
                 <DonutChart
-                  className="h-48 [&_text]:fill-foreground"
+                  className="h-48 [&_text]:fill-foreground privacy-blur-chart"
                   data={data.liabilitiesByType}
                   category="value"
                   index="type"

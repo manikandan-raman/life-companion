@@ -21,11 +21,19 @@ import { escapeCsvCell, buildCsv } from "../lib/csv";
 import { transactionSchema } from "../schemas/transaction";
 
 describe("formatCurrency", () => {
-  it("formats whole INR numbers without trailing decimals", () => {
-    expect(formatCurrency(0)).toBe("₹0");
-    expect(formatCurrency(120)).toBe("₹120");
-    expect(formatCurrency("120.00")).toBe("₹120");
-    expect(formatCurrency(100000)).toBe("₹1,00,000");
+  it("always formats INR numbers with 2 decimal places by default", () => {
+    expect(formatCurrency(0)).toBe("₹0.00");
+    expect(formatCurrency(24)).toBe("₹24.00");
+    expect(formatCurrency(120)).toBe("₹120.00");
+    expect(formatCurrency("120.00")).toBe("₹120.00");
+    expect(formatCurrency(100000)).toBe("₹1,00,000.00");
+  });
+
+  it("drops trailing .00 for whole numbers when alwaysDecimals is false", () => {
+    expect(formatCurrency(0, { alwaysDecimals: false })).toBe("₹0");
+    expect(formatCurrency(120, { alwaysDecimals: false })).toBe("₹120");
+    expect(formatCurrency(100000, { alwaysDecimals: false })).toBe("₹1,00,000");
+    expect(formatCurrency(120.5, { alwaysDecimals: false })).toBe("₹120.50");
   });
 
   it("formats fractional INR amounts with exactly 2 decimal places", () => {
@@ -35,9 +43,9 @@ describe("formatCurrency", () => {
   });
 
   it("handles negative zeros and invalid inputs safely", () => {
-    expect(formatCurrency(-0.001)).toBe("₹0");
+    expect(formatCurrency(-0.001)).toBe("₹0.00");
     expect(formatCurrency(-45.5)).toBe("-₹45.50");
-    expect(formatCurrency("not-a-number")).toBe("₹0");
+    expect(formatCurrency("not-a-number")).toBe("₹0.00");
   });
 });
 

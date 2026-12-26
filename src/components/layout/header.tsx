@@ -12,8 +12,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogOut, User, Settings, Sun, Moon, FileText } from "lucide-react";
+import { LogOut, User, Settings, Sun, Moon, FileText, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
+import { usePrivacy } from "@/components/privacy-provider";
 
 interface HeaderProps {
   title?: string;
@@ -35,6 +36,7 @@ const emptySubscribe = () => () => {};
 export function Header({ title, action, leftAction, variant = "default" }: HeaderProps) {
   const { user, logout, isLoggingOut } = useAuth();
   const { setTheme, resolvedTheme } = useTheme();
+  const { isHidden, togglePrivacy } = usePrivacy();
   const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const greeting = mounted ? getGreeting() : "Hello";
 
@@ -68,8 +70,33 @@ export function Header({ title, action, leftAction, variant = "default" }: Heade
             <h1 className="text-2xl font-bold tracking-tight">{firstName}</h1>
           </div>
 
-          {/* Right side - theme toggle + avatar */}
+          {/* Right side - privacy toggle + theme toggle + avatar */}
           <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={isHidden ? "Show amounts" : "Hide amounts"}
+              aria-pressed={isHidden}
+              title={isHidden ? "Show amounts" : "Hide amounts"}
+              className="h-10 w-10 rounded-full bg-muted/50 hover:bg-muted transition-transform duration-150 active:scale-90"
+              onClick={togglePrivacy}
+            >
+              {isHidden ? (
+                <EyeOff
+                  key="eye-off"
+                  aria-hidden="true"
+                  className="h-5 w-5 text-muted-foreground animate-icon-pop"
+                />
+              ) : (
+                <Eye
+                  key="eye-on"
+                  aria-hidden="true"
+                  className="h-5 w-5 text-muted-foreground animate-icon-pop"
+                />
+              )}
+            </Button>
+
             {/* Theme toggle */}
             <Button
               type="button"
@@ -80,13 +107,21 @@ export function Header({ title, action, leftAction, variant = "default" }: Heade
                   ? "Switch to light mode"
                   : "Switch to dark mode"
               }
-              className="h-10 w-10 rounded-full bg-muted/50 hover:bg-muted"
+              className="h-10 w-10 rounded-full bg-muted/50 hover:bg-muted transition-transform duration-150 active:scale-90"
               onClick={toggleTheme}
             >
               {currentTheme === "dark" ? (
-                <Sun aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
+                <Sun
+                  key="sun"
+                  aria-hidden="true"
+                  className="h-5 w-5 text-muted-foreground animate-icon-pop"
+                />
               ) : (
-                <Moon aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
+                <Moon
+                  key="moon"
+                  aria-hidden="true"
+                  className="h-5 w-5 text-muted-foreground animate-icon-pop"
+                />
               )}
             </Button>
 
@@ -160,10 +195,35 @@ export function Header({ title, action, leftAction, variant = "default" }: Heade
         <h1 className="text-lg font-semibold">{title || "Dashboard"}</h1>
       </div>
 
-      {/* Right side - action + theme toggle + user menu */}
+      {/* Right side - action + privacy toggle + theme toggle + user menu */}
       <div className="flex items-center gap-2">
         {/* Action slot - Desktop */}
         {action && <div className="hidden md:block">{action}</div>}
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={isHidden ? "Show amounts" : "Hide amounts"}
+          aria-pressed={isHidden}
+          title={isHidden ? "Show amounts" : "Hide amounts"}
+          className="h-9 w-9 rounded-full bg-muted/50 hover:bg-muted transition-transform duration-150 active:scale-90"
+          onClick={togglePrivacy}
+        >
+          {isHidden ? (
+            <EyeOff
+              key="eye-off-sm"
+              aria-hidden="true"
+              className="h-4 w-4 text-muted-foreground animate-icon-pop"
+            />
+          ) : (
+            <Eye
+              key="eye-on-sm"
+              aria-hidden="true"
+              className="h-4 w-4 text-muted-foreground animate-icon-pop"
+            />
+          )}
+        </Button>
 
         {/* Theme toggle */}
         <Button
@@ -175,13 +235,21 @@ export function Header({ title, action, leftAction, variant = "default" }: Heade
               ? "Switch to light mode"
               : "Switch to dark mode"
           }
-          className="h-9 w-9 rounded-full bg-muted/50 hover:bg-muted"
+          className="h-9 w-9 rounded-full bg-muted/50 hover:bg-muted transition-transform duration-150 active:scale-90"
           onClick={toggleTheme}
         >
           {currentTheme === "dark" ? (
-            <Sun aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+            <Sun
+              key="sun-sm"
+              aria-hidden="true"
+              className="h-4 w-4 text-muted-foreground animate-icon-pop"
+            />
           ) : (
-            <Moon aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+            <Moon
+              key="moon-sm"
+              aria-hidden="true"
+              className="h-4 w-4 text-muted-foreground animate-icon-pop"
+            />
           )}
         </Button>
 
