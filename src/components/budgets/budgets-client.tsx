@@ -23,6 +23,7 @@ import { Header } from "@/components/layout/header";
 import { BudgetItemCard } from "@/components/finance/budget-item-card";
 import { BudgetItemForm } from "@/components/finance/budget-item-form";
 import { BudgetPaymentDialog } from "@/components/finance/budget-payment-dialog";
+import { formatCurrency } from "@/lib/utils";
 import { MonthPicker } from "@/components/finance/month-picker";
 import {
   useBudget,
@@ -103,15 +104,6 @@ export function BudgetsClient() {
     } catch {
       toast.error("Failed to record payment");
     }
-  };
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
   };
 
   const summary = budgetData?.summary;

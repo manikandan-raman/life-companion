@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db, transactions, budgetGoals } from "@/db";
 import { eq, and, gte, lte } from "drizzle-orm";
+import { subMonths, startOfMonth, endOfMonth } from "date-fns";
 import { requireAuth } from "@/lib/auth";
 import { formatDateToString } from "@/lib/utils";
 import { z } from "zod";
@@ -31,6 +32,17 @@ export interface SummaryResponse {
   investments: { current: number; goal: number };
   spendingByType: SpendingByType[];
   spendingByCategory: SpendingByCategory[];
+  savingsRate: number;
+  previousPeriod: {
+    totalIncome: number;
+    totalExpense: number;
+    balance: number;
+  };
+  momChanges: {
+    income: number | null;
+    expense: number | null;
+    balance: number | null;
+  };
   recentTransactions: Array<{
     id: string;
     type: string;
@@ -81,14 +93,50 @@ export async function GET(request: Request) {
     const month = params.startDate.getMonth() + 1; // getMonth() is 0-indexed
     const year = params.startDate.getFullYear();
 
-    // Fetch budget goal for this month/year (if exists)
-    const budgetGoal = await db.query.budgetGoals.findFirst({
-      where: and(
-        eq(budgetGoals.userId, userId),
-        eq(budgetGoals.month, month),
-        eq(budgetGoals.year, year)
-      ),
-    });
+    // Previous month range for month-over-month comparison
+    const prevMonthDate = subMonths(params.startDate, 1);
+    const prevStartDateStr = formatDateToString(startOfMonth(prevMonthDate));
+    const prevEndDateStr = formatDateToString(endOfMonth(prevMonthDate));
+
+    // Fetch budget goal, current period transactions, and previous period totals in parallel
+    const [budgetGoal, transactionList, prevTransactions] = await Promise.all([
+      db.query.budgetGoals.findFirst({
+        where: and(
+          eq(budgetGoals.userId, userId),
+          eq(budgetGoals.month, month),
+          eq(budgetGoals.year, year)
+        ),
+      }),
+      db.query.transactions.findMany({
+        where: and(
+          eq(transactions.userId, userId),
+          gte(transactions.transactionDate, startDateStr),
+          lte(transactions.transactionDate, endDateStr)
+        ),
+        with: {
+          category: true,
+          subCategory: true,
+          account: true,
+        },
+        orderBy: (transactions, { desc }) => [
+          desc(transactions.transactionDate),
+          desc(transactions.createdAt),
+        ],
+      }),
+      db
+        .select({
+          type: transactions.type,
+          amount: transactions.amount,
+        })
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.userId, userId),
+            gte(transactions.transactionDate, prevStartDateStr),
+            lte(transactions.transactionDate, prevEndDateStr)
+          )
+        ),
+    ]);
 
     // Use stored percentages or defaults
     const needsPercentage = budgetGoal 
@@ -101,69 +149,83 @@ export async function GET(request: Request) {
       ? parseFloat(budgetGoal.savingsPercentage) 
       : DEFAULT_SAVINGS_PERCENTAGE;
 
-    // Fetch all transactions for the period with their categories
-    const transactionList = await db.query.transactions.findMany({
-      where: and(
-        eq(transactions.userId, userId),
-        gte(transactions.transactionDate, startDateStr),
-        lte(transactions.transactionDate, endDateStr)
-      ),
-      with: {
-        category: true,
-        subCategory: true,
-        account: true,
-      },
-      orderBy: (transactions, { desc }) => [
-        desc(transactions.transactionDate),
-        desc(transactions.createdAt),
-      ],
-    });
-
-    // Calculate summary totals using transaction type
-    let totalIncome = 0;
-    let totalNeeds = 0;
-    let totalWants = 0;
-    let totalSavings = 0;
-    let totalInvestments = 0;
-    const categoryTotals: Record<string, { amount: number; type: string }> = {};
+    // Accumulate in integer paise to avoid floating-point drift
+    let incomePaise = 0;
+    let needsPaise = 0;
+    let wantsPaise = 0;
+    let savingsPaise = 0;
+    let investmentsPaise = 0;
+    const categoryTotalsPaise: Record<string, { paise: number; type: string }> = {};
 
     transactionList.forEach((t) => {
       const amount = parseFloat(String(t.amount));
+      const paise = Number.isFinite(amount) ? Math.round(amount * 100) : 0;
       const type = t.type; // Use transaction type, not category type
       const categoryName = t.category?.name || "Uncategorized";
 
       switch (type) {
         case "income":
-          totalIncome += amount;
+          incomePaise += paise;
           break;
         case "needs":
-          totalNeeds += amount;
+          needsPaise += paise;
           break;
         case "wants":
-          totalWants += amount;
+          wantsPaise += paise;
           break;
         case "savings":
-          totalSavings += amount;
+          savingsPaise += paise;
           break;
         case "investments":
-          totalInvestments += amount;
+          investmentsPaise += paise;
           break;
       }
 
       // Track spending by category (exclude income)
       if (type && type !== "income") {
-        if (!categoryTotals[categoryName]) {
-          categoryTotals[categoryName] = {
-            amount: 0,
+        if (!categoryTotalsPaise[categoryName]) {
+          categoryTotalsPaise[categoryName] = {
+            paise: 0,
             type: type,
           };
         }
-        categoryTotals[categoryName].amount += amount;
+        categoryTotalsPaise[categoryName].paise += paise;
       }
     });
 
-    const totalExpense = totalNeeds + totalWants + totalSavings + totalInvestments;
-    const balance = totalIncome - totalExpense;
+    const totalIncome = incomePaise / 100;
+    const totalNeeds = needsPaise / 100;
+    const totalWants = wantsPaise / 100;
+    const totalSavings = savingsPaise / 100;
+    const totalInvestments = investmentsPaise / 100;
+    const totalExpense = (needsPaise + wantsPaise + savingsPaise + investmentsPaise) / 100;
+    const balance = (incomePaise - (needsPaise + wantsPaise + savingsPaise + investmentsPaise)) / 100;
+
+    // Previous period totals in integer paise
+    let prevIncomePaise = 0;
+    let prevExpensePaise = 0;
+    for (const row of prevTransactions) {
+      const amount = parseFloat(String(row.amount));
+      const paise = Number.isFinite(amount) ? Math.round(amount * 100) : 0;
+      if (row.type === "income") {
+        prevIncomePaise += paise;
+      } else {
+        prevExpensePaise += paise;
+      }
+    }
+    const prevIncome = prevIncomePaise / 100;
+    const prevExpense = prevExpensePaise / 100;
+    const prevBalance = (prevIncomePaise - prevExpensePaise) / 100;
+
+    const pctChange = (current: number, previous: number): number | null => {
+      if (previous === 0) return null;
+      return Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10;
+    };
+
+    const savingsRate =
+      incomePaise > 0
+        ? Math.round(((savingsPaise + investmentsPaise) / incomePaise) * 1000) / 10
+        : 0;
 
     // Calculate budget goals based on stored/default percentages
     // Savings percentage is split evenly between savings and investments (each gets half)
@@ -174,16 +236,16 @@ export async function GET(request: Request) {
 
     // Prepare spending by type data
     const spendingByType: SpendingByType[] = [];
-    if (totalNeeds > 0) spendingByType.push({ name: "Needs", amount: Math.round(totalNeeds * 100) / 100 });
-    if (totalWants > 0) spendingByType.push({ name: "Wants", amount: Math.round(totalWants * 100) / 100 });
-    if (totalSavings > 0) spendingByType.push({ name: "Savings", amount: Math.round(totalSavings * 100) / 100 });
-    if (totalInvestments > 0) spendingByType.push({ name: "Investments", amount: Math.round(totalInvestments * 100) / 100 });
+    if (totalNeeds > 0) spendingByType.push({ name: "Needs", amount: totalNeeds });
+    if (totalWants > 0) spendingByType.push({ name: "Wants", amount: totalWants });
+    if (totalSavings > 0) spendingByType.push({ name: "Savings", amount: totalSavings });
+    if (totalInvestments > 0) spendingByType.push({ name: "Investments", amount: totalInvestments });
 
     // Prepare spending by category data
-    const spendingByCategory: SpendingByCategory[] = Object.entries(categoryTotals)
+    const spendingByCategory: SpendingByCategory[] = Object.entries(categoryTotalsPaise)
       .map(([name, data]) => ({
         name,
-        amount: Math.round(data.amount * 100) / 100,
+        amount: data.paise / 100,
         type: data.type,
       }))
       .sort((a, b) => b.amount - a.amount);
@@ -230,6 +292,17 @@ export async function GET(request: Request) {
       investments: { current: Math.round(totalInvestments * 100) / 100, goal: Math.round(investmentsGoal * 100) / 100 },
       spendingByType,
       spendingByCategory,
+      savingsRate,
+      previousPeriod: {
+        totalIncome: prevIncome,
+        totalExpense: prevExpense,
+        balance: prevBalance,
+      },
+      momChanges: {
+        income: pctChange(totalIncome, prevIncome),
+        expense: pctChange(totalExpense, prevExpense),
+        balance: pctChange(balance, prevBalance),
+      },
       recentTransactions,
     };
 

@@ -34,7 +34,7 @@ import {
   useAddLiabilityPayment,
 } from "@/hooks/use-liabilities";
 import { liabilitySchema } from "@/schemas/liability";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import type { LiabilityType } from "@/types";
 
 interface FormValues {
@@ -162,14 +162,7 @@ export default function LiabilitiesPage() {
   const progressPercentage =
     totalPrincipal > 0 ? ((totalPaid / totalPrincipal) * 100).toFixed(1) : "0.0";
 
-  const formatAmount = (value: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
+  const formatAmount = formatCurrency;
 
   return (
     <div className="min-h-screen">

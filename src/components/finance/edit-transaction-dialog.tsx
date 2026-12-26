@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { parseISO } from "date-fns";
-import { Loader2, Trash2 } from "lucide-react";
+import { Copy, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -37,6 +38,7 @@ export function EditTransactionDialog({
   open,
   onOpenChange,
 }: EditTransactionDialogProps) {
+  const router = useRouter();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const updateTransaction = useUpdateTransaction();
   const deleteTransaction = useDeleteTransaction();
@@ -81,26 +83,66 @@ export function EditTransactionDialog({
     }
   };
 
+  const handleDuplicate = () => {
+    if (!transaction) return;
+    const params = new URLSearchParams();
+    params.set("type", transaction.type);
+    params.set("amount", String(parseFloat(String(transaction.amount))));
+    if (transaction.categoryId || transaction.category?.id) {
+      params.set("categoryId", transaction.categoryId ?? transaction.category!.id);
+    }
+    if (transaction.subCategoryId || transaction.subCategory?.id) {
+      params.set(
+        "subCategoryId",
+        transaction.subCategoryId ?? transaction.subCategory!.id
+      );
+    }
+    if (transaction.accountId || transaction.account?.id) {
+      params.set("accountId", transaction.accountId ?? transaction.account!.id);
+    }
+    if (transaction.description) {
+      params.set("description", transaction.description);
+    }
+    if (transaction.notes) {
+      params.set("notes", transaction.notes);
+    }
+    handleOpenChange(false);
+    router.push(`/transactions/new?${params.toString()}`);
+  };
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader className="flex flex-row items-center justify-between space-y-0 pr-8">
           <DialogTitle>Edit Transaction</DialogTitle>
           <DialogDescription className="sr-only">
-            Update transaction details or delete this transaction.
+            Update transaction details, duplicate, or delete this transaction.
           </DialogDescription>
           {transaction && !confirmingDelete && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-8 px-2 text-muted-foreground hover:text-destructive"
-              onClick={() => setConfirmingDelete(true)}
-              disabled={isBusy}
-            >
-              <Trash2 className="h-4 w-4 mr-1" />
-              Delete
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 px-2 text-muted-foreground hover:text-foreground"
+                onClick={handleDuplicate}
+                disabled={isBusy}
+              >
+                <Copy aria-hidden="true" className="h-4 w-4 mr-1" />
+                Duplicate
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 px-2 text-muted-foreground hover:text-destructive"
+                onClick={() => setConfirmingDelete(true)}
+                disabled={isBusy}
+              >
+                <Trash2 aria-hidden="true" className="h-4 w-4 mr-1" />
+                Delete
+              </Button>
+            </div>
           )}
         </DialogHeader>
 

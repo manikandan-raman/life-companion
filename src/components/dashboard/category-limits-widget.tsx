@@ -7,7 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBudget, type BudgetItemWithRelations } from "@/hooks/use-budgets";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { ENTITY_COLORS } from "@/lib/colors";
 import { getIcon } from "@/lib/icons";
 
@@ -18,15 +18,7 @@ export function CategoryLimitsWidget() {
 
   const { data: budgetData, isLoading } = useBudget({ month, year });
 
-  const formatAmount = (value: number | string) => {
-    const numValue = typeof value === "string" ? parseFloat(value) : value;
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(numValue);
-  };
+  const formatAmount = formatCurrency;
 
   // Get spending limit items (max 4 for widget display)
   const limits = (budgetData?.data?.limits || []).slice(0, 4);

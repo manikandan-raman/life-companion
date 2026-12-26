@@ -82,8 +82,8 @@ export function BudgetPaymentDialog({
     watch,
     reset,
     formState: { errors },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } = useForm<FormValues>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     resolver: zodResolver(budgetItemPaymentSchema) as any,
     defaultValues: {
       type: "needs",

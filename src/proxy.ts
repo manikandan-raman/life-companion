@@ -2,9 +2,19 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || "development-secret-key-for-jwt-tokens-32chars"
-);
+const DEV_FALLBACK_JWT_SECRET =
+  "development-secret-key-for-jwt-tokens-32chars";
+
+function getJwtSecret(): Uint8Array {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("JWT_SECRET environment variable must be set in production");
+    }
+    return new TextEncoder().encode(DEV_FALLBACK_JWT_SECRET);
+  }
+  return new TextEncoder().encode(secret);
+}
 
 // Routes that require authentication
 const protectedRoutes = [
@@ -18,7 +28,7 @@ const protectedRoutes = [
 // Routes that should redirect to home if already authenticated
 const authRoutes = ["/login", "/signup"];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const token = request.cookies.get("auth_token")?.value;
 
@@ -32,7 +42,7 @@ export async function middleware(request: NextRequest) {
   let isValidToken = false;
   if (token) {
     try {
-      await jwtVerify(token, JWT_SECRET);
+      await jwtVerify(token, getJwtSecret());
       isValidToken = true;
     } catch {
       // Token is invalid or expired
@@ -68,4 +78,3 @@ export const config = {
     "/((?!api|_next/static|_next/image|favicon.ico|icons|manifest.json|sw.js).*)",
   ],
 };
-

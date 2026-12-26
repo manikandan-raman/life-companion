@@ -90,6 +90,17 @@ export interface SummaryData {
   investments: { current: number; goal: number };
   spendingByType: SpendingByType[];
   spendingByCategory: SpendingByCategory[];
+  savingsRate?: number;
+  previousPeriod?: {
+    totalIncome: number;
+    totalExpense: number;
+    balance: number;
+  };
+  momChanges?: {
+    income: number | null;
+    expense: number | null;
+    balance: number | null;
+  };
   recentTransactions: Array<{
     id: string;
     type: string;

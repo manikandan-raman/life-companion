@@ -10,6 +10,7 @@ import {
   date,
   pgEnum,
   primaryKey,
+  index,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
@@ -69,86 +70,117 @@ export const users = pgTable("users", {
 });
 
 // Accounts table
-export const accounts = pgTable("accounts", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .references(() => users.id, { onDelete: "cascade" })
-    .notNull(),
-  name: varchar("name", { length: 100 }).notNull(),
-  type: accountTypeEnum("type").notNull().default("bank"),
-  balance: decimal("balance", { precision: 15, scale: 2 }).notNull().default("0"),
-  color: varchar("color", { length: 7 }).default("#3b82f6"),
-  icon: varchar("icon", { length: 50 }).default("wallet"),
-  isDefault: boolean("is_default").default(false),
-  isArchived: boolean("is_archived").default(false),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    name: varchar("name", { length: 100 }).notNull(),
+    type: accountTypeEnum("type").notNull().default("bank"),
+    balance: decimal("balance", { precision: 15, scale: 2 }).notNull().default("0"),
+    color: varchar("color", { length: 7 }).default("#3b82f6"),
+    icon: varchar("icon", { length: 50 }).default("wallet"),
+    isDefault: boolean("is_default").default(false),
+    isArchived: boolean("is_archived").default(false),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [index("accounts_user_id_idx").on(table.userId)]
+);
 
 // Categories table (type-agnostic now)
-export const categories = pgTable("categories", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .references(() => users.id, { onDelete: "cascade" })
-    .notNull(),
-  name: varchar("name", { length: 100 }).notNull(),
-  icon: varchar("icon", { length: 50 }).default("circle"),
-  sortOrder: integer("sort_order").default(0),
-  isSystem: boolean("is_system").default(false),
-  isArchived: boolean("is_archived").default(false),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    name: varchar("name", { length: 100 }).notNull(),
+    icon: varchar("icon", { length: 50 }).default("circle"),
+    sortOrder: integer("sort_order").default(0),
+    isSystem: boolean("is_system").default(false),
+    isArchived: boolean("is_archived").default(false),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [index("categories_user_id_idx").on(table.userId)]
+);
 
 // Sub-categories table
-export const subCategories = pgTable("sub_categories", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  categoryId: uuid("category_id")
-    .references(() => categories.id, { onDelete: "cascade" })
-    .notNull(),
-  userId: uuid("user_id")
-    .references(() => users.id, { onDelete: "cascade" })
-    .notNull(),
-  name: varchar("name", { length: 100 }).notNull(),
-  icon: varchar("icon", { length: 50 }).default("circle"),
-  sortOrder: integer("sort_order").default(0),
-  isSystem: boolean("is_system").default(false),
-  isArchived: boolean("is_archived").default(false),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+export const subCategories = pgTable(
+  "sub_categories",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    categoryId: uuid("category_id")
+      .references(() => categories.id, { onDelete: "cascade" })
+      .notNull(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    name: varchar("name", { length: 100 }).notNull(),
+    icon: varchar("icon", { length: 50 }).default("circle"),
+    sortOrder: integer("sort_order").default(0),
+    isSystem: boolean("is_system").default(false),
+    isArchived: boolean("is_archived").default(false),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("sub_categories_user_category_idx").on(table.userId, table.categoryId),
+  ]
+);
 
 // Tags table
-export const tags = pgTable("tags", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .references(() => users.id, { onDelete: "cascade" })
-    .notNull(),
-  name: varchar("name", { length: 50 }).notNull(),
-  color: varchar("color", { length: 7 }).default("#6b7280"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+export const tags = pgTable(
+  "tags",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    name: varchar("name", { length: 50 }).notNull(),
+    color: varchar("color", { length: 7 }).default("#6b7280"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("tags_user_id_idx").on(table.userId)]
+);
 
 // Transactions table
-export const transactions = pgTable("transactions", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .references(() => users.id, { onDelete: "cascade" })
-    .notNull(),
-  type: transactionTypeEnum("type").notNull(),
-  accountId: uuid("account_id")
-    .references(() => accounts.id, { onDelete: "set null" }),
-  categoryId: uuid("category_id")
-    .references(() => categories.id, { onDelete: "set null" }),
-  subCategoryId: uuid("sub_category_id")
-    .references(() => subCategories.id, { onDelete: "set null" }),
-  amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
-  description: varchar("description", { length: 255 }),
-  notes: text("notes"),
-  transactionDate: date("transaction_date").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+export const transactions = pgTable(
+  "transactions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    type: transactionTypeEnum("type").notNull(),
+    accountId: uuid("account_id")
+      .references(() => accounts.id, { onDelete: "set null" }),
+    categoryId: uuid("category_id")
+      .references(() => categories.id, { onDelete: "set null" }),
+    subCategoryId: uuid("sub_category_id")
+      .references(() => subCategories.id, { onDelete: "set null" }),
+    amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
+    description: varchar("description", { length: 255 }),
+    notes: text("notes"),
+    transactionDate: date("transaction_date").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("transactions_user_date_idx").on(table.userId, table.transactionDate),
+    index("transactions_user_type_date_idx").on(
+      table.userId,
+      table.type,
+      table.transactionDate
+    ),
+    index("transactions_category_id_idx").on(table.categoryId),
+    index("transactions_account_id_idx").on(table.accountId),
+  ]
+);
 
 // Transaction Tags junction table (many-to-many)
 export const transactionTags = pgTable(
@@ -165,187 +197,245 @@ export const transactionTags = pgTable(
 );
 
 // Budget Goals table
-export const budgetGoals = pgTable("budget_goals", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .references(() => users.id, { onDelete: "cascade" })
-    .notNull(),
-  month: integer("month").notNull(), // 1-12
-  year: integer("year").notNull(),
-  needsPercentage: decimal("needs_percentage", { precision: 5, scale: 2 })
-    .notNull()
-    .default("50"),
-  wantsPercentage: decimal("wants_percentage", { precision: 5, scale: 2 })
-    .notNull()
-    .default("30"),
-  savingsPercentage: decimal("savings_percentage", { precision: 5, scale: 2 })
-    .notNull()
-    .default("20"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+export const budgetGoals = pgTable(
+  "budget_goals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    month: integer("month").notNull(), // 1-12
+    year: integer("year").notNull(),
+    needsPercentage: decimal("needs_percentage", { precision: 5, scale: 2 })
+      .notNull()
+      .default("50"),
+    wantsPercentage: decimal("wants_percentage", { precision: 5, scale: 2 })
+      .notNull()
+      .default("30"),
+    savingsPercentage: decimal("savings_percentage", { precision: 5, scale: 2 })
+      .notNull()
+      .default("20"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("budget_goals_user_period_idx").on(table.userId, table.year, table.month),
+  ]
+);
 
 // Assets table - for investments, FDs, retirement funds
-export const assets = pgTable("assets", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .references(() => users.id, { onDelete: "cascade" })
-    .notNull(),
-  name: varchar("name", { length: 100 }).notNull(),
-  type: assetTypeEnum("type").notNull(),
-  subtype: assetSubtypeEnum("subtype").notNull(),
-  currentValue: decimal("current_value", { precision: 15, scale: 2 }).notNull().default("0"),
-  purchaseValue: decimal("purchase_value", { precision: 15, scale: 2 }).notNull().default("0"),
-  purchaseDate: date("purchase_date"),
-  maturityDate: date("maturity_date"),
-  interestRate: decimal("interest_rate", { precision: 5, scale: 2 }),
-  notes: text("notes"),
-  color: varchar("color", { length: 7 }).default("#5cb78a"),
-  isArchived: boolean("is_archived").default(false),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+export const assets = pgTable(
+  "assets",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    name: varchar("name", { length: 100 }).notNull(),
+    type: assetTypeEnum("type").notNull(),
+    subtype: assetSubtypeEnum("subtype").notNull(),
+    currentValue: decimal("current_value", { precision: 15, scale: 2 }).notNull().default("0"),
+    purchaseValue: decimal("purchase_value", { precision: 15, scale: 2 }).notNull().default("0"),
+    purchaseDate: date("purchase_date"),
+    maturityDate: date("maturity_date"),
+    interestRate: decimal("interest_rate", { precision: 5, scale: 2 }),
+    notes: text("notes"),
+    color: varchar("color", { length: 7 }).default("#5cb78a"),
+    isArchived: boolean("is_archived").default(false),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [index("assets_user_id_idx").on(table.userId)]
+);
 
 // Asset Valuations - historical value tracking
-export const assetValuations = pgTable("asset_valuations", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  assetId: uuid("asset_id")
-    .references(() => assets.id, { onDelete: "cascade" })
-    .notNull(),
-  value: decimal("value", { precision: 15, scale: 2 }).notNull(),
-  valuationDate: date("valuation_date").notNull(),
-  notes: text("notes"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+export const assetValuations = pgTable(
+  "asset_valuations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    assetId: uuid("asset_id")
+      .references(() => assets.id, { onDelete: "cascade" })
+      .notNull(),
+    value: decimal("value", { precision: 15, scale: 2 }).notNull(),
+    valuationDate: date("valuation_date").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("asset_valuations_asset_date_idx").on(table.assetId, table.valuationDate),
+  ]
+);
 
 // Liabilities table - for loans
-export const liabilities = pgTable("liabilities", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .references(() => users.id, { onDelete: "cascade" })
-    .notNull(),
-  name: varchar("name", { length: 100 }).notNull(),
-  type: liabilityTypeEnum("type").notNull(),
-  principalAmount: decimal("principal_amount", { precision: 15, scale: 2 }).notNull(),
-  outstandingBalance: decimal("outstanding_balance", { precision: 15, scale: 2 }).notNull(),
-  interestRate: decimal("interest_rate", { precision: 5, scale: 2 }).notNull(),
-  emiAmount: decimal("emi_amount", { precision: 15, scale: 2 }),
-  startDate: date("start_date").notNull(),
-  endDate: date("end_date"),
-  notes: text("notes"),
-  color: varchar("color", { length: 7 }).default("#ef4444"),
-  isArchived: boolean("is_archived").default(false),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+export const liabilities = pgTable(
+  "liabilities",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    name: varchar("name", { length: 100 }).notNull(),
+    type: liabilityTypeEnum("type").notNull(),
+    principalAmount: decimal("principal_amount", { precision: 15, scale: 2 }).notNull(),
+    outstandingBalance: decimal("outstanding_balance", { precision: 15, scale: 2 }).notNull(),
+    interestRate: decimal("interest_rate", { precision: 5, scale: 2 }).notNull(),
+    emiAmount: decimal("emi_amount", { precision: 15, scale: 2 }),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date"),
+    notes: text("notes"),
+    color: varchar("color", { length: 7 }).default("#ef4444"),
+    isArchived: boolean("is_archived").default(false),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [index("liabilities_user_id_idx").on(table.userId)]
+);
 
 // Liability Payments - track EMI/loan payments
-export const liabilityPayments = pgTable("liability_payments", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  liabilityId: uuid("liability_id")
-    .references(() => liabilities.id, { onDelete: "cascade" })
-    .notNull(),
-  amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
-  principalPaid: decimal("principal_paid", { precision: 15, scale: 2 }),
-  interestPaid: decimal("interest_paid", { precision: 15, scale: 2 }),
-  paymentDate: date("payment_date").notNull(),
-  notes: text("notes"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+export const liabilityPayments = pgTable(
+  "liability_payments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    liabilityId: uuid("liability_id")
+      .references(() => liabilities.id, { onDelete: "cascade" })
+      .notNull(),
+    amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
+    principalPaid: decimal("principal_paid", { precision: 15, scale: 2 }),
+    interestPaid: decimal("interest_paid", { precision: 15, scale: 2 }),
+    paymentDate: date("payment_date").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("liability_payments_liability_date_idx").on(
+      table.liabilityId,
+      table.paymentDate
+    ),
+  ]
+);
 
 // Net Worth Snapshots - for trend tracking
-export const networthSnapshots = pgTable("networth_snapshots", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .references(() => users.id, { onDelete: "cascade" })
-    .notNull(),
-  snapshotDate: date("snapshot_date").notNull(),
-  totalAssets: decimal("total_assets", { precision: 15, scale: 2 }).notNull(),
-  totalLiabilities: decimal("total_liabilities", { precision: 15, scale: 2 }).notNull(),
-  netWorth: decimal("net_worth", { precision: 15, scale: 2 }).notNull(),
-  breakdown: text("breakdown"), // JSON string for detailed breakdown
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+export const networthSnapshots = pgTable(
+  "networth_snapshots",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    snapshotDate: date("snapshot_date").notNull(),
+    totalAssets: decimal("total_assets", { precision: 15, scale: 2 }).notNull(),
+    totalLiabilities: decimal("total_liabilities", { precision: 15, scale: 2 }).notNull(),
+    netWorth: decimal("net_worth", { precision: 15, scale: 2 }).notNull(),
+    breakdown: text("breakdown"), // JSON string for detailed breakdown
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("networth_snapshots_user_date_idx").on(table.userId, table.snapshotDate),
+  ]
+);
 
 // Recurring Bills table
-export const recurringBills = pgTable("recurring_bills", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .references(() => users.id, { onDelete: "cascade" })
-    .notNull(),
-  name: varchar("name", { length: 100 }).notNull(),
-  amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
-  categoryId: uuid("category_id")
-    .references(() => categories.id, { onDelete: "set null" }),
-  subCategoryId: uuid("sub_category_id")
-    .references(() => subCategories.id, { onDelete: "set null" }),
-  accountId: uuid("account_id")
-    .references(() => accounts.id, { onDelete: "set null" }),
-  dueDay: integer("due_day").notNull(), // 1-31
-  notes: text("notes"),
-  isActive: boolean("is_active").default(true),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+export const recurringBills = pgTable(
+  "recurring_bills",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    name: varchar("name", { length: 100 }).notNull(),
+    amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
+    categoryId: uuid("category_id")
+      .references(() => categories.id, { onDelete: "set null" }),
+    subCategoryId: uuid("sub_category_id")
+      .references(() => subCategories.id, { onDelete: "set null" }),
+    accountId: uuid("account_id")
+      .references(() => accounts.id, { onDelete: "set null" }),
+    dueDay: integer("due_day").notNull(), // 1-31
+    notes: text("notes"),
+    isActive: boolean("is_active").default(true),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [index("recurring_bills_user_id_idx").on(table.userId)]
+);
 
 // Bill Payments table - tracks monthly payment status
-export const billPayments = pgTable("bill_payments", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  billId: uuid("bill_id")
-    .references(() => recurringBills.id, { onDelete: "cascade" })
-    .notNull(),
-  month: integer("month").notNull(), // 1-12
-  year: integer("year").notNull(),
-  isPaid: boolean("is_paid").default(false),
-  paidDate: date("paid_date"),
-  paidAmount: decimal("paid_amount", { precision: 15, scale: 2 }),
-  accountId: uuid("account_id")
-    .references(() => accounts.id, { onDelete: "set null" }),
-  transactionId: uuid("transaction_id")
-    .references(() => transactions.id, { onDelete: "set null" }),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+export const billPayments = pgTable(
+  "bill_payments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    billId: uuid("bill_id")
+      .references(() => recurringBills.id, { onDelete: "cascade" })
+      .notNull(),
+    month: integer("month").notNull(), // 1-12
+    year: integer("year").notNull(),
+    isPaid: boolean("is_paid").default(false),
+    paidDate: date("paid_date"),
+    paidAmount: decimal("paid_amount", { precision: 15, scale: 2 }),
+    accountId: uuid("account_id")
+      .references(() => accounts.id, { onDelete: "set null" }),
+    transactionId: uuid("transaction_id")
+      .references(() => transactions.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("bill_payments_bill_period_idx").on(table.billId, table.year, table.month),
+  ]
+);
 
 // Monthly Budgets table - container for budget items per month
-export const monthlyBudgets = pgTable("monthly_budgets", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .references(() => users.id, { onDelete: "cascade" })
-    .notNull(),
-  month: integer("month").notNull(), // 1-12
-  year: integer("year").notNull(),
-  notes: text("notes"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+export const monthlyBudgets = pgTable(
+  "monthly_budgets",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    month: integer("month").notNull(), // 1-12
+    year: integer("year").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("monthly_budgets_user_period_idx").on(table.userId, table.year, table.month),
+  ]
+);
 
 // Budget Items table - individual budget line items
-export const budgetItems = pgTable("budget_items", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  budgetId: uuid("budget_id")
-    .references(() => monthlyBudgets.id, { onDelete: "cascade" })
-    .notNull(),
-  userId: uuid("user_id")
-    .references(() => users.id, { onDelete: "cascade" })
-    .notNull(),
-  itemType: budgetItemTypeEnum("item_type").notNull(),
-  categoryId: uuid("category_id")
-    .references(() => categories.id, { onDelete: "set null" }),
-  name: varchar("name", { length: 100 }).notNull(),
-  amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
-  dueDay: integer("due_day"), // 1-31, only for payment type
-  isRecurring: boolean("is_recurring").default(false),
-  isPaid: boolean("is_paid").default(false),
-  paidDate: date("paid_date"),
-  paidAmount: decimal("paid_amount", { precision: 15, scale: 2 }),
-  accountId: uuid("account_id")
-    .references(() => accounts.id, { onDelete: "set null" }),
-  transactionId: uuid("transaction_id")
-    .references(() => transactions.id, { onDelete: "set null" }),
-  notes: text("notes"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+export const budgetItems = pgTable(
+  "budget_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    budgetId: uuid("budget_id")
+      .references(() => monthlyBudgets.id, { onDelete: "cascade" })
+      .notNull(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    itemType: budgetItemTypeEnum("item_type").notNull(),
+    categoryId: uuid("category_id")
+      .references(() => categories.id, { onDelete: "set null" }),
+    name: varchar("name", { length: 100 }).notNull(),
+    amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
+    dueDay: integer("due_day"), // 1-31, only for payment type
+    isRecurring: boolean("is_recurring").default(false),
+    isPaid: boolean("is_paid").default(false),
+    paidDate: date("paid_date"),
+    paidAmount: decimal("paid_amount", { precision: 15, scale: 2 }),
+    accountId: uuid("account_id")
+      .references(() => accounts.id, { onDelete: "set null" }),
+    transactionId: uuid("transaction_id")
+      .references(() => transactions.id, { onDelete: "set null" }),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("budget_items_budget_id_idx").on(table.budgetId),
+    index("budget_items_user_id_idx").on(table.userId),
+  ]
+);
 
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({

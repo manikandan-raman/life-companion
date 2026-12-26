@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { useAuth } from "@/hooks/use-auth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -30,17 +30,13 @@ function getGreeting(): string {
   return "Good evening";
 }
 
+const emptySubscribe = () => () => {};
+
 export function Header({ title, action, leftAction, variant = "default" }: HeaderProps) {
   const { user, logout, isLoggingOut } = useAuth();
   const { setTheme, resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  const [greeting, setGreeting] = useState("Hello");
-
-  // Only compute greeting on client to avoid hydration mismatch
-  useEffect(() => {
-    setMounted(true);
-    setGreeting(getGreeting());
-  }, []);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const greeting = mounted ? getGreeting() : "Hello";
 
   const currentTheme = mounted ? resolvedTheme : "dark";
 
@@ -75,16 +71,22 @@ export function Header({ title, action, leftAction, variant = "default" }: Heade
           {/* Right side - theme toggle + avatar */}
           <div className="flex items-center gap-2">
             {/* Theme toggle */}
-            <Button 
-              variant="ghost" 
-              size="icon" 
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={
+                currentTheme === "dark"
+                  ? "Switch to light mode"
+                  : "Switch to dark mode"
+              }
               className="h-10 w-10 rounded-full bg-muted/50 hover:bg-muted"
               onClick={toggleTheme}
             >
               {currentTheme === "dark" ? (
-                <Sun className="h-5 w-5 text-muted-foreground" />
+                <Sun aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
               ) : (
-                <Moon className="h-5 w-5 text-muted-foreground" />
+                <Moon aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
               )}
             </Button>
 
@@ -164,16 +166,22 @@ export function Header({ title, action, leftAction, variant = "default" }: Heade
         {action && <div className="hidden md:block">{action}</div>}
 
         {/* Theme toggle */}
-        <Button 
-          variant="ghost" 
-          size="icon" 
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={
+            currentTheme === "dark"
+              ? "Switch to light mode"
+              : "Switch to dark mode"
+          }
           className="h-9 w-9 rounded-full bg-muted/50 hover:bg-muted"
           onClick={toggleTheme}
         >
           {currentTheme === "dark" ? (
-            <Sun className="h-4 w-4 text-muted-foreground" />
+            <Sun aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
           ) : (
-            <Moon className="h-4 w-4 text-muted-foreground" />
+            <Moon aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
           )}
         </Button>
 

@@ -9,12 +9,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
-import { useReportData, useDownloadReport } from "@/hooks/use-reports";
+import { formatCurrency } from "@/lib/utils";
 
-// Format currency
-function formatCurrency(amount: number): string {
-  return `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
-}
+import { useReportData, useDownloadReport } from "@/hooks/use-reports";
 
 // Calculate percentage safely
 function calculatePercentage(current: number, goal: number): number {

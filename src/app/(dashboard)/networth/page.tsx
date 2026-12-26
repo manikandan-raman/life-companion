@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Camera, TrendingUp, TrendingDown, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { formatCurrency } from "@/lib/utils";
 import { Header } from "@/components/layout/header";
 import { NetWorthChart } from "@/components/finance/networth-chart";
 import { NetWorthBreakdown } from "@/components/finance/networth-breakdown";
@@ -20,14 +21,7 @@ export default function NetWorthPage() {
   const { data: history, isLoading: isLoadingHistory } = useNetWorthHistory(12);
   const createSnapshot = useCreateSnapshot();
 
-  const formatAmount = (value: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
+  const formatAmount = formatCurrency;
 
   const handleCreateSnapshot = async () => {
     try {

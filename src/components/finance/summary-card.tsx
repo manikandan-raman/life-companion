@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 interface SummaryCardProps {
@@ -24,14 +24,7 @@ export function SummaryCard({
   className,
   style,
 }: SummaryCardProps) {
-  const formatAmount = (value: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
+  const formatAmount = formatCurrency;
 
   const variantStyles = {
     default: "card-modern",

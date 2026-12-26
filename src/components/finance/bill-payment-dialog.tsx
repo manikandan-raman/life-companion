@@ -82,8 +82,8 @@ export function BillPaymentDialog({
     watch,
     reset,
     formState: { errors },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } = useForm<FormValues>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     resolver: zodResolver(billPaymentSchema) as any,
     defaultValues: {
       type: "needs",

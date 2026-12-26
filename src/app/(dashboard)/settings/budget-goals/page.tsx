@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { RotateCcw, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Header } from "@/components/layout/header";
@@ -22,32 +22,37 @@ export default function BudgetGoalsPage() {
   const updateBudgetGoal = useUpdateBudgetGoal();
   const resetBudgetGoal = useResetBudgetGoal();
   
-  // Local form state for budget percentages
-  const [needsPercentage, setNeedsPercentage] = useState(50);
-  const [wantsPercentage, setWantsPercentage] = useState(30);
-  const [savingsPercentage, setSavingsPercentage] = useState(20);
-  const [hasChanges, setHasChanges] = useState(false);
-  
-  // Sync form state with fetched data
-  useEffect(() => {
-    if (budgetGoal) {
-      setNeedsPercentage(budgetGoal.needsPercentage);
-      setWantsPercentage(budgetGoal.wantsPercentage);
-      setSavingsPercentage(budgetGoal.savingsPercentage);
-      setHasChanges(false);
-    }
-  }, [budgetGoal]);
-  
-  // Track changes
-  useEffect(() => {
-    if (budgetGoal) {
-      const changed = 
-        needsPercentage !== budgetGoal.needsPercentage ||
-        wantsPercentage !== budgetGoal.wantsPercentage ||
-        savingsPercentage !== budgetGoal.savingsPercentage;
-      setHasChanges(changed);
-    }
-  }, [needsPercentage, wantsPercentage, savingsPercentage, budgetGoal]);
+  // Local draft overrides keyed by period+server values (avoids setState in useEffect)
+  const [draft, setDraft] = useState<{
+    key: string;
+    needs: number;
+    wants: number;
+    savings: number;
+  } | null>(null);
+
+  const serverNeeds = budgetGoal?.needsPercentage ?? 50;
+  const serverWants = budgetGoal?.wantsPercentage ?? 30;
+  const serverSavings = budgetGoal?.savingsPercentage ?? 20;
+  const goalKey = `${selectedYear}-${selectedMonth}-${serverNeeds}-${serverWants}-${serverSavings}`;
+
+  const activeDraft = draft?.key === goalKey ? draft : null;
+  const needsPercentage = activeDraft?.needs ?? serverNeeds;
+  const wantsPercentage = activeDraft?.wants ?? serverWants;
+  const savingsPercentage = activeDraft?.savings ?? serverSavings;
+
+  const setNeedsPercentage = (value: number) =>
+    setDraft({ key: goalKey, needs: value, wants: wantsPercentage, savings: savingsPercentage });
+  const setWantsPercentage = (value: number) =>
+    setDraft({ key: goalKey, needs: needsPercentage, wants: value, savings: savingsPercentage });
+  const setSavingsPercentage = (value: number) =>
+    setDraft({ key: goalKey, needs: needsPercentage, wants: wantsPercentage, savings: value });
+
+  const hasChanges = Boolean(
+    budgetGoal &&
+      (needsPercentage !== serverNeeds ||
+        wantsPercentage !== serverWants ||
+        savingsPercentage !== serverSavings)
+  );
   
   // Calculate total and check if valid
   const total = needsPercentage + wantsPercentage + savingsPercentage;

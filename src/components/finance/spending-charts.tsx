@@ -3,6 +3,7 @@
 import { DonutChart } from "@tremor/react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatCurrency } from "@/lib/utils";
 import { ENTITY_COLORS } from "@/lib/colors";
 import type { SpendingByType, SpendingByCategory } from "@/hooks/use-transactions";
 
@@ -111,9 +112,7 @@ export function SpendingCharts({
   }));
 
   // Custom value formatter
-  const valueFormatter = (value: number) => {
-    return `₹${value.toLocaleString("en-IN")}`;
-  };
+  const valueFormatter = formatCurrency;
 
   if (isLoading) {
     return (

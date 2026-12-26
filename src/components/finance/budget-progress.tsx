@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
 import type { TransactionType } from "@/types";
 
@@ -51,14 +51,7 @@ export function BudgetProgress({
   const isOverBudget = current > goal && type !== "income" && type !== "savings" && type !== "investments";
   const colors = typeColors[type];
 
-  const formatAmount = (value: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
+  const formatAmount = formatCurrency;
 
   return (
     <div className={cn("space-y-2", className)}>

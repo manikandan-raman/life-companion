@@ -10,6 +10,7 @@ import type { CategoryFormData, SubCategoryFormData } from "@/schemas/category";
 export function useAccounts() {
   return useQuery({
     queryKey: ["accounts"],
+    staleTime: 15 * 60 * 1000, // 15 minutes
     queryFn: async () => {
       const response = await api.get<{ data: AccountFromView[] }>("/api/accounts");
       return response.data;
@@ -69,6 +70,7 @@ export function useDeleteAccount() {
 export function useCategories() {
   return useQuery({
     queryKey: ["categories"],
+    staleTime: 30 * 60 * 1000, // 30 minutes
     queryFn: async () => {
       const response = await api.get<{ data: CategoryWithSubCategories[] }>("/api/categories");
       return response.data;
@@ -131,6 +133,7 @@ export function useDeleteCategory() {
 export function useSubCategories(categoryId?: string) {
   return useQuery({
     queryKey: ["sub-categories", categoryId],
+    staleTime: 30 * 60 * 1000, // 30 minutes
     queryFn: async () => {
       const url = categoryId 
         ? `/api/sub-categories?categoryId=${categoryId}`

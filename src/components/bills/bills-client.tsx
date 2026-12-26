@@ -23,6 +23,7 @@ import { Header } from "@/components/layout/header";
 import { BillCard } from "@/components/finance/bill-card";
 import { BillForm } from "@/components/finance/bill-form";
 import { BillPaymentDialog } from "@/components/finance/bill-payment-dialog";
+import { formatCurrency } from "@/lib/utils";
 import { MonthPicker } from "@/components/finance/month-picker";
 import {
   useBills,
@@ -101,15 +102,6 @@ export function BillsClient() {
     } catch {
       toast.error("Failed to mark bill as paid");
     }
-  };
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
   };
 
   const summary = billsData?.summary;

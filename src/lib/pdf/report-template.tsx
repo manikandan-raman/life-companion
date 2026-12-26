@@ -11,6 +11,7 @@ import {
 } from "@react-pdf/renderer";
 import { styles, COLORS } from "./styles";
 import { format } from "date-fns";
+import { formatCurrency } from "@/lib/utils";
 
 // Register Noto Sans font which supports Indian Rupee symbol (₹)
 Font.register({
@@ -78,11 +79,6 @@ export interface ReportData {
   transactions: ReportTransaction[];
   categoryLimits: ReportCategoryLimit[];
   userName: string;
-}
-
-// Format currency in Indian Rupee
-function formatCurrency(amount: number): string {
-  return `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 }
 
 // Get month name
@@ -159,29 +155,40 @@ function PieChart({
 
   const center = size / 2;
   const radius = size / 2 - 2;
-  let currentAngle = 0;
 
-  const slices = data.map((item) => {
-    const percentage = item.amount / total;
-    const angle = percentage * 360;
-    const startAngle = currentAngle;
-    const endAngle = currentAngle + angle;
-    currentAngle = endAngle;
+  const slices = data.reduce<{
+    angle: number;
+    items: Array<{ path: string; color: string; name: string }>;
+  }>(
+    (acc, item) => {
+      const percentage = item.amount / total;
+      const sweep = percentage * 360;
+      const startAngle = acc.angle;
+      const endAngle = startAngle + sweep;
 
-    // For very small slices, skip to avoid rendering issues
-    if (angle < 1) return null;
+      if (sweep < 1) {
+        return { angle: endAngle, items: acc.items };
+      }
 
-    return {
-      path: describeArc(center, center, radius, startAngle, endAngle),
-      color: item.color,
-      name: item.name,
-    };
-  }).filter(Boolean);
+      return {
+        angle: endAngle,
+        items: [
+          ...acc.items,
+          {
+            path: describeArc(center, center, radius, startAngle, endAngle),
+            color: item.color,
+            name: item.name,
+          },
+        ],
+      };
+    },
+    { angle: 0, items: [] }
+  ).items;
 
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
       {slices.map((slice, index) => (
-        <Path key={index} d={slice!.path} fill={slice!.color} />
+        <Path key={index} d={slice.path} fill={slice.color} />
       ))}
       {/* Center circle for donut effect */}
       <Circle cx={center} cy={center} r={radius * 0.5} fill="white" />

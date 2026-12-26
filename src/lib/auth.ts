@@ -3,9 +3,19 @@ import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import type { AuthUser, JWTPayload } from "@/types";
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || "development-secret-key-for-jwt-tokens-32chars"
-);
+const DEV_FALLBACK_JWT_SECRET =
+  "development-secret-key-for-jwt-tokens-32chars";
+
+function getJwtSecret(): Uint8Array {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("JWT_SECRET environment variable must be set in production");
+    }
+    return new TextEncoder().encode(DEV_FALLBACK_JWT_SECRET);
+  }
+  return new TextEncoder().encode(secret);
+}
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "7d";
 
 // Cookie configuration
@@ -29,7 +39,7 @@ export async function generateToken(user: AuthUser): Promise<string> {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(JWT_EXPIRES_IN)
-    .sign(JWT_SECRET);
+    .sign(getJwtSecret());
 
   return token;
 }
@@ -39,7 +49,7 @@ export async function generateToken(user: AuthUser): Promise<string> {
  */
 export async function verifyToken(token: string): Promise<JWTPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const { payload } = await jwtVerify(token, getJwtSecret());
     return payload as unknown as JWTPayload;
   } catch {
     return null;

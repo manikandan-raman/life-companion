@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/select";
 import { useAccounts, useCreateAccount, useDeleteAccount, useUpdateAccount } from "@/hooks/use-accounts";
 import { accountSchema } from "@/schemas/account";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 
 interface FormValues {
   name: string;
@@ -114,14 +114,7 @@ export default function AccountsPage() {
     0
   ) || 0;
 
-  const formatAmount = (value: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
+  const formatAmount = formatCurrency;
 
   return (
     <div className="min-h-screen">

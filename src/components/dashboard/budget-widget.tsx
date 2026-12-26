@@ -21,7 +21,7 @@ import {
   type BudgetItemWithRelations,
   type BudgetItemPaymentFormValues,
 } from "@/hooks/use-budgets";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { ENTITY_COLORS } from "@/lib/colors";
 
 export function BudgetWidget() {
@@ -34,15 +34,7 @@ export function BudgetWidget() {
   const { data: budgetData, isLoading } = useBudget({ month, year });
   const payItem = usePayBudgetItem();
 
-  const formatAmount = (value: number | string) => {
-    const numValue = typeof value === "string" ? parseFloat(value) : value;
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(numValue);
-  };
+  const formatAmount = formatCurrency;
 
   const handlePayItem = async (data: BudgetItemPaymentFormValues) => {
     if (!payingItem) return;

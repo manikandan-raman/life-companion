@@ -36,16 +36,10 @@ import {
 import { mapToTransactionWithRelations } from "@/lib/transaction-mappers";
 import { CHART_COLORS, CHART_COLORS_HEX, ENTITY_COLORS } from "@/lib/colors";
 import { iconMap } from "@/lib/icons";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import type { TransactionWithRelations } from "@/types";
 
-const formatINR = (value: number) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(value);
+const formatINR = formatCurrency;
 
 // Custom donut tooltip (mirrors the dashboard spending-breakdown card)
 interface CustomTooltipProps {
@@ -77,7 +71,7 @@ function CustomTooltip({ payload, active, colorMap }: CustomTooltipProps) {
         </span>
       </div>
       <p className="text-sm text-muted-foreground mt-1 pl-5">
-        ₹{value.toLocaleString("en-IN")}
+        {formatCurrency(value)}
       </p>
     </div>
   );
@@ -212,7 +206,7 @@ export function SpendingClient() {
                   data={chartData}
                   category="amount"
                   index="name"
-                  valueFormatter={(value) => `₹${value.toLocaleString("en-IN")}`}
+                  valueFormatter={(value) => formatCurrency(value)}
                   colors={colors}
                   showLabel={false}
                   className="h-52 [&_text]:fill-foreground"
@@ -244,7 +238,7 @@ export function SpendingClient() {
                         s.key === "savings" && "text-savings"
                       )}
                     >
-                      ₹{s.amount.toLocaleString("en-IN")}
+                      {formatCurrency(s.amount)}
                     </p>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
                       {s.percentage}%
@@ -347,7 +341,7 @@ function CategorySection({
               {category.name}
             </p>
             <span className="text-sm font-semibold text-foreground tabular-nums shrink-0">
-              ₹{category.amount.toLocaleString("en-IN")}
+              {formatCurrency(category.amount)}
             </span>
           </div>
           <div className="flex items-center gap-2 mt-1.5">
@@ -432,7 +426,7 @@ function SubCategoryRow({
           </span>
         </div>
         <span className="text-sm font-medium text-foreground tabular-nums shrink-0">
-          ₹{sub.amount.toLocaleString("en-IN")}
+          {formatCurrency(sub.amount)}
         </span>
       </CollapsibleTrigger>
 

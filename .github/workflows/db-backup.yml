@@ -1,0 +1,116 @@
+name: Database Backup (Supabase -> Cloudflare R2)
+
+# Manual restore instructions:
+#   1. Download from R2:
+#      AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... \
+#        aws s3 cp s3://<BUCKET>/weekly/<FILE>.sql.gz.gpg ./ \
+#        --endpoint-url https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+#   2. Decrypt & decompress:
+#      gpg --decrypt <FILE>.sql.gz.gpg | gunzip > restore.sql
+#   3. Restore into a fresh PostgreSQL 17 database:
+#      psql "<TARGET_DIRECT_URL>" --single-transaction -v ON_ERROR_STOP=1 -f restore.sql
+
+on:
+  schedule:
+    # Weekly on Saturday 21:00 UTC (Sunday 02:30 AM IST)
+    - cron: "0 21 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_DIRECT_URL: ${{ secrets.SUPABASE_DIRECT_URL }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+      BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+
+    steps:
+      - name: Validate required secrets
+        run: |
+          for var in SUPABASE_DIRECT_URL R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET_NAME BACKUP_ENCRYPTION_PASSPHRASE; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Missing required GitHub secret: $var"
+              exit 1
+            fi
+          done
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq curl ca-certificates gnupg
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Dump, compress, and encrypt database
+        run: |
+          TIMESTAMP=$(date -u +"%Y-%m-%d_%H%M%S")
+          MONTH_TAG=$(date -u +"%Y-%m")
+          DAY_OF_MONTH=$(date -u +"%d")
+          BACKUP_FILE="mkdigi-${TIMESTAMP}.sql.gz.gpg"
+
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DIRECT_URL" \
+            --format=plain \
+            --no-owner \
+            --no-privileges \
+            --clean \
+            --if-exists \
+            --schema=public \
+            --schema=drizzle \
+            -f /tmp/backup.sql
+
+          if [ ! -s /tmp/backup.sql ]; then
+            echo "::error::pg_dump produced an empty file"
+            exit 1
+          fi
+
+          gzip -9 /tmp/backup.sql
+          gpg --batch --yes --passphrase "$BACKUP_ENCRYPTION_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 \
+            -o "/tmp/${BACKUP_FILE}" /tmp/backup.sql.gz
+
+          echo "BACKUP_FILE=${BACKUP_FILE}" >> "$GITHUB_ENV"
+          echo "MONTH_TAG=${MONTH_TAG}" >> "$GITHUB_ENV"
+          echo "DAY_OF_MONTH=${DAY_OF_MONTH}" >> "$GITHUB_ENV"
+          ls -lh "/tmp/${BACKUP_FILE}"
+
+      - name: Upload encrypted backup to Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+
+          aws s3 cp "/tmp/${BACKUP_FILE}" \
+            "s3://${R2_BUCKET_NAME}/weekly/${BACKUP_FILE}" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --no-progress
+
+          # Keep one permanent snapshot per month (first run between day 01-07)
+          if [ "$((10#${DAY_OF_MONTH}))" -le 7 ]; then
+            aws s3 cp "/tmp/${BACKUP_FILE}" \
+              "s3://${R2_BUCKET_NAME}/monthly/mkdigi-${MONTH_TAG}.sql.gz.gpg" \
+              --endpoint-url "$R2_ENDPOINT" \
+              --no-progress
+          fi
+
+          echo "Uploaded backup to R2 bucket ${R2_BUCKET_NAME} (weekly/${BACKUP_FILE})"
+
+      - name: Clean up temporary backup files
+        if: always()
+        run: |
+          rm -f /tmp/backup.sql /tmp/backup.sql.gz /tmp/mkdigi-*.sql.gz.gpg

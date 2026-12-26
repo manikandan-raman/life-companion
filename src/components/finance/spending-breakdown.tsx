@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { ENTITY_COLORS, CHART_COLORS, CHART_COLORS_HEX } from "@/lib/colors";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import type { CategorySpending } from "@/hooks/use-spending-breakdown";
 
 interface SpendingBreakdownProps {
@@ -53,7 +53,7 @@ function CustomTooltip({ payload, active, colorMap }: CustomTooltipProps) {
         </span>
       </div>
       <p className="text-sm text-muted-foreground mt-1 pl-5">
-        ₹{value.toLocaleString("en-IN")}
+        {formatCurrency(value)}
       </p>
     </div>
   );
@@ -105,7 +105,7 @@ function SpendingItem({
       </div>
       <div className="flex items-center gap-2">
         <span className="text-sm font-semibold text-foreground tabular-nums">
-          ₹{amount.toLocaleString("en-IN")}
+          {formatCurrency(amount)}
         </span>
         {hasChildren && (
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -162,11 +162,7 @@ export function SpendingBreakdown({
     : totalSpending;
 
   // Format amount
-  const formatAmount = (value: number) => {
-    return `₹${value.toLocaleString("en-IN", {
-      maximumFractionDigits: 0,
-    })}`;
-  };
+  const formatAmount = formatCurrency;
 
   // Handle category click
   const handleCategoryClick = (category: CategorySpending) => {
@@ -306,7 +302,7 @@ export function SpendingBreakdown({
             data={chartData}
             category="amount"
             index="name"
-            valueFormatter={(value) => `₹${value.toLocaleString("en-IN")}`}
+            valueFormatter={(value) => formatCurrency(value)}
             colors={colors}
             showLabel={true}
             label={formatAmount(displayTotal)}

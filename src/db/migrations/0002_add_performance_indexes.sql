@@ -1,0 +1,19 @@
+CREATE INDEX "accounts_user_id_idx" ON "accounts" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "asset_valuations_asset_date_idx" ON "asset_valuations" USING btree ("asset_id","valuation_date");--> statement-breakpoint
+CREATE INDEX "assets_user_id_idx" ON "assets" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "bill_payments_bill_period_idx" ON "bill_payments" USING btree ("bill_id","year","month");--> statement-breakpoint
+CREATE INDEX "budget_goals_user_period_idx" ON "budget_goals" USING btree ("user_id","year","month");--> statement-breakpoint
+CREATE INDEX "budget_items_budget_id_idx" ON "budget_items" USING btree ("budget_id");--> statement-breakpoint
+CREATE INDEX "budget_items_user_id_idx" ON "budget_items" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "categories_user_id_idx" ON "categories" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "liabilities_user_id_idx" ON "liabilities" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "liability_payments_liability_date_idx" ON "liability_payments" USING btree ("liability_id","payment_date");--> statement-breakpoint
+CREATE INDEX "monthly_budgets_user_period_idx" ON "monthly_budgets" USING btree ("user_id","year","month");--> statement-breakpoint
+CREATE INDEX "networth_snapshots_user_date_idx" ON "networth_snapshots" USING btree ("user_id","snapshot_date");--> statement-breakpoint
+CREATE INDEX "recurring_bills_user_id_idx" ON "recurring_bills" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "sub_categories_user_category_idx" ON "sub_categories" USING btree ("user_id","category_id");--> statement-breakpoint
+CREATE INDEX "tags_user_id_idx" ON "tags" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "transactions_user_date_idx" ON "transactions" USING btree ("user_id","transaction_date");--> statement-breakpoint
+CREATE INDEX "transactions_user_type_date_idx" ON "transactions" USING btree ("user_id","type","transaction_date");--> statement-breakpoint
+CREATE INDEX "transactions_category_id_idx" ON "transactions" USING btree ("category_id");--> statement-breakpoint
+CREATE INDEX "transactions_account_id_idx" ON "transactions" USING btree ("account_id");

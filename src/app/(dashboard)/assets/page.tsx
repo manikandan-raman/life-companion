@@ -34,7 +34,7 @@ import {
   useAddAssetValuation,
 } from "@/hooks/use-assets";
 import { assetSchema } from "@/schemas/asset";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import type { AssetType, AssetSubtype } from "@/types";
 
 interface FormValues {
@@ -177,14 +177,7 @@ export default function AssetsPage() {
       ? ((totalReturns / totalPurchaseValue) * 100).toFixed(1)
       : "0.0";
 
-  const formatAmount = (value: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
+  const formatAmount = formatCurrency;
 
   return (
     <div className="min-h-screen">

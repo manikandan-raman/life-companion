@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { DEFAULT_COLORS } from "@/lib/colors";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -55,15 +55,7 @@ export function AssetCard({
   onUpdateValue,
   className,
 }: AssetCardProps) {
-  const formatAmount = (value: number | string) => {
-    const numValue = typeof value === "string" ? parseFloat(value) : value;
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(numValue);
-  };
+  const formatAmount = formatCurrency;
 
   const currentValue = parseFloat(String(asset.currentValue));
   const purchaseValue = parseFloat(String(asset.purchaseValue));

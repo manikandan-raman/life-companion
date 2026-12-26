@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useSummary } from "@/hooks/use-transactions";
 import { useSpendingBreakdown } from "@/hooks/use-spending-breakdown";
 import { mapToTransactionWithRelations } from "@/lib/transaction-mappers";
+import { formatCurrency } from "@/lib/utils";
 import type { TransactionWithRelations } from "@/types";
 
 export function DashboardClient() {
@@ -37,13 +38,27 @@ export function DashboardClient() {
       endDate,
     });
 
-  const formatAmount = (value: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
+  const formatAmount = formatCurrency;
+
+  const renderMomBadge = (
+    delta: number | null | undefined,
+    positiveWhenUp: boolean
+  ) => {
+    if (delta === null || delta === undefined) return null;
+    const isUp = delta >= 0;
+    const isGood = positiveWhenUp ? isUp : !isUp;
+    const arrow = isUp ? "↑" : "↓";
+    return (
+      <span
+        className={`text-[11px] font-medium px-1.5 py-0.5 rounded-full ${
+          isGood
+            ? "bg-income/15 text-income"
+            : "bg-destructive/15 text-destructive"
+        }`}
+      >
+        {arrow} {Math.abs(delta)}%
+      </span>
+    );
   };
 
   // Calculate donut chart percentage
@@ -91,8 +106,9 @@ export function DashboardClient() {
                       <span className="text-sm text-muted-foreground font-medium">
                         Income
                       </span>
+                      {renderMomBadge(summary?.momChanges?.income, true)}
                     </div>
-                    <p className="text-3xl font-bold tracking-tight text-income">
+                    <p className="text-3xl font-bold tracking-tight text-income tabular-nums">
                       {formatAmount(summary?.totalIncome || 0)}
                     </p>
                   </div>
@@ -104,8 +120,9 @@ export function DashboardClient() {
                       <span className="text-sm text-muted-foreground font-medium">
                         Spent
                       </span>
+                      {renderMomBadge(summary?.momChanges?.expense, false)}
                     </div>
-                    <p className="text-2xl font-bold tracking-tight text-destructive">
+                    <p className="text-2xl font-bold tracking-tight text-destructive tabular-nums">
                       {formatAmount(summary?.totalExpense || 0)}
                     </p>
                   </div>
@@ -183,12 +200,19 @@ export function DashboardClient() {
 
               {/* Balance bar at bottom */}
               <div className="mt-5 pt-4 border-t border-border/30">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">
-                    Monthly Balance
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">
+                      Monthly Balance
+                    </span>
+                    {(summary?.totalIncome || 0) > 0 && (
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-savings/15 text-savings">
+                        Savings rate {summary?.savingsRate ?? 0}%
+                      </span>
+                    )}
+                  </div>
                   <span
-                    className={`text-lg font-bold ${
+                    className={`text-lg font-bold tabular-nums ${
                       (summary?.balance || 0) >= 0
                         ? "text-primary"
                         : "text-destructive"
