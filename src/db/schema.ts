@@ -437,6 +437,37 @@ export const budgetItems = pgTable(
   ]
 );
 
+// Telegram Sessions table - tracks active multi-step /log and /pay flows
+export const telegramSessions = pgTable(
+  "telegram_sessions",
+  {
+    chatId: varchar("chat_id", { length: 64 }).primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    flow: varchar("flow", { length: 16 }).notNull(),
+    step: varchar("step", { length: 32 }).notNull(),
+    amount: decimal("amount", { precision: 15, scale: 2 }),
+    transactionDate: date("transaction_date"),
+    categoryId: uuid("category_id").references(() => categories.id, {
+      onDelete: "set null",
+    }),
+    subCategoryId: uuid("sub_category_id").references(() => subCategories.id, {
+      onDelete: "set null",
+    }),
+    accountId: uuid("account_id").references(() => accounts.id, {
+      onDelete: "set null",
+    }),
+    budgetItemId: uuid("budget_item_id").references(() => budgetItems.id, {
+      onDelete: "set null",
+    }),
+    promptMessageId: integer("prompt_message_id"),
+    expiresAt: timestamp("expires_at").notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [index("telegram_sessions_user_id_idx").on(table.userId)]
+);
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   accounts: many(accounts),
@@ -685,6 +716,9 @@ export type NewMonthlyBudget = typeof monthlyBudgets.$inferInsert;
 
 export type BudgetItem = typeof budgetItems.$inferSelect;
 export type NewBudgetItem = typeof budgetItems.$inferInsert;
+
+export type TelegramSession = typeof telegramSessions.$inferSelect;
+export type NewTelegramSession = typeof telegramSessions.$inferInsert;
 
 export type AccountType = (typeof accountTypeEnum.enumValues)[number];
 export type TransactionType = (typeof transactionTypeEnum.enumValues)[number];

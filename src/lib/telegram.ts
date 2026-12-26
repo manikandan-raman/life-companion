@@ -61,6 +61,104 @@ export function inferBudgetPaymentType(
   return inferred === "income" ? "needs" : inferred;
 }
 
+export function inferTransactionType(
+  text: string,
+  categoryName?: string | null
+): ParsedTelegramTransaction["type"] {
+  return inferTypeFromTextAndCategory(
+    text.toLowerCase(),
+    (categoryName || "").toLowerCase()
+  );
+}
+
+/**
+ * Parses a strictly positive monetary amount from standalone input (e.g. "250", "₹1,250.50", "Rs. 48.5").
+ * Rejects extra text, zero/negative values, and more than 2 decimal places.
+ */
+export function parsePositiveAmount(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const match = trimmed.match(
+    /^(?:₹|rs\.?|inr)?\s*(\d+(?:,\d+)*(?:\.\d{1,2})?)$/i
+  );
+  if (!match) return null;
+
+  const numericStr = match[1].replace(/,/g, "");
+  if (!/^\d+(?:\.\d{1,2})?$/.test(numericStr)) return null;
+
+  const value = Number(numericStr);
+  if (!Number.isFinite(value) || value <= 0) return null;
+
+  return Math.round(value * 100) / 100;
+}
+
+export type QuickDateChoice = "today" | "yday" | "dby";
+
+/**
+ * Resolves a quick date button token ("today" | "yday" | "dby") to YYYY-MM-DD.
+ */
+export function resolveQuickDateChoice(
+  choice: string,
+  referenceDate: string = getLocalTodayString()
+): string | null {
+  const baseDate = isValidIsoDate(referenceDate)
+    ? referenceDate
+    : getLocalTodayString();
+
+  if (choice === "today") return baseDate;
+  if (choice === "yday") return shiftIsoDate(baseDate, -1);
+  if (choice === "dby") return shiftIsoDate(baseDate, -2);
+  return null;
+}
+
+/**
+ * Parses a standalone date reply (e.g. "yesterday", "15 dec", "15/12/2026", "2026-12-15").
+ * Returns null if no valid date is found or unexpected extra text remains.
+ */
+export function parseDateSelectionInput(
+  text: string,
+  referenceDate: string = getLocalTodayString()
+): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+
+  const { dateStr, cleanedText } = extractDateFromText(trimmed, referenceDate);
+  if (!dateStr || !isValidIsoDate(dateStr)) return null;
+  if (cleanedText.replace(/^on\s+/i, "").trim().length > 0) return null;
+
+  return dateStr;
+}
+
+/**
+ * Builds the inline keyboard for quick date selection plus Cancel.
+ */
+export function buildDatePickerKeyboard(
+  prefix: "lg_dt" | "py_dt"
+): Array<Array<{ text: string; callback_data: string }>> {
+  return [
+    [
+      { text: "Today", callback_data: `${prefix}:today` },
+      { text: "Yesterday", callback_data: `${prefix}:yday` },
+      { text: "Day before", callback_data: `${prefix}:dby` },
+    ],
+    [{ text: "✖️ Cancel", callback_data: "ses_cancel" }],
+  ];
+}
+
+/**
+ * Groups inline keyboard buttons into 2-column rows.
+ */
+export function buildTwoColumnKeyboard(
+  buttons: Array<{ text: string; callback_data: string }>
+): Array<Array<{ text: string; callback_data: string }>> {
+  const rows: Array<Array<{ text: string; callback_data: string }>> = [];
+  for (let i = 0; i < buttons.length; i += 2) {
+    rows.push(buttons.slice(i, i + 2));
+  }
+  return rows;
+}
+
 export function matchAccountFromText(
   text: string,
   accounts: AccountContext[]
@@ -693,7 +791,7 @@ export async function sendTelegramMessage(
   replyMarkup?: {
     inline_keyboard: Array<Array<{ text: string; callback_data: string }>>;
   }
-): Promise<void> {
+): Promise<number | null> {
   const token = getBotToken();
   const res = await fetch(`${TELEGRAM_API_BASE}/bot${token}/sendMessage`, {
     method: "POST",
@@ -709,6 +807,16 @@ export async function sendTelegramMessage(
   if (!res.ok) {
     const errText = await res.text();
     console.error("Telegram sendMessage failed:", res.status, errText);
+    return null;
+  }
+
+  try {
+    const payload = (await res.json()) as {
+      result?: { message_id?: number };
+    };
+    return payload.result?.message_id ?? null;
+  } catch {
+    return null;
   }
 }
 

@@ -10,6 +10,12 @@ import {
   extractDateFromText,
   parseSimpleTextFallback,
   resolveCategoryAndSubCategory,
+  parsePositiveAmount,
+  resolveQuickDateChoice,
+  parseDateSelectionInput,
+  inferTransactionType,
+  buildDatePickerKeyboard,
+  buildTwoColumnKeyboard,
 } from "../lib/telegram";
 import { escapeCsvCell, buildCsv } from "../lib/csv";
 import { transactionSchema } from "../schemas/transaction";
@@ -192,6 +198,63 @@ describe("parseSimpleTextFallback & category resolution", () => {
     });
     expect(resolved.category.id).toBe(categories[1].id);
     expect(resolved.subCategory?.id).toBe(categories[1].subCategories[0].id);
+  });
+});
+
+describe("guided telegram /log and /pay helpers", () => {
+  it("parses valid positive amounts and rejects invalid input", () => {
+    expect(parsePositiveAmount("250")).toBe(250);
+    expect(parsePositiveAmount("₹1,250.50")).toBe(1250.5);
+    expect(parsePositiveAmount("Rs. 48.5")).toBe(48.5);
+    expect(parsePositiveAmount("INR 1,25,000")).toBe(125000);
+    expect(parsePositiveAmount("0")).toBeNull();
+    expect(parsePositiveAmount("-50")).toBeNull();
+    expect(parsePositiveAmount("12.345")).toBeNull();
+    expect(parsePositiveAmount("120 apples")).toBeNull();
+    expect(parsePositiveAmount("")).toBeNull();
+  });
+
+  it("resolves quick date buttons against the reference date", () => {
+    expect(resolveQuickDateChoice("today", "2026-12-26")).toBe("2026-12-26");
+    expect(resolveQuickDateChoice("yday", "2026-12-26")).toBe("2026-12-25");
+    expect(resolveQuickDateChoice("dby", "2026-12-26")).toBe("2026-12-24");
+    expect(resolveQuickDateChoice("invalid", "2026-12-26")).toBeNull();
+  });
+
+  it("parses standalone date replies and rejects mixed text", () => {
+    expect(parseDateSelectionInput("yesterday", "2026-12-26")).toBe("2026-12-25");
+    expect(parseDateSelectionInput("15 dec", "2026-12-26")).toBe("2026-12-15");
+    expect(parseDateSelectionInput("15/12/2026", "2026-12-26")).toBe("2026-12-15");
+    expect(parseDateSelectionInput("2 days ago", "2026-12-26")).toBe("2026-12-24");
+    expect(parseDateSelectionInput("500 yesterday", "2026-12-26")).toBeNull();
+    expect(parseDateSelectionInput("not a date", "2026-12-26")).toBeNull();
+  });
+
+  it("infers transaction type including income", () => {
+    expect(inferTransactionType("Monthly Salary", "Income")).toBe("income");
+    expect(inferTransactionType("Mutual Fund SIP", "Investments")).toBe("investments");
+    expect(inferTransactionType("Fixed Deposit", "Savings")).toBe("savings");
+    expect(inferTransactionType("Swiggy", "Dining Out")).toBe("wants");
+    expect(inferTransactionType("Vegetables", "Food & Groceries")).toBe("needs");
+  });
+
+  it("builds compact inline keyboards within Telegram callback limits", () => {
+    const logKb = buildDatePickerKeyboard("lg_dt");
+    const payKb = buildDatePickerKeyboard("py_dt");
+    for (const row of [...logKb, ...payKb]) {
+      for (const btn of row) {
+        expect(btn.callback_data.length).toBeLessThanOrEqual(64);
+      }
+    }
+
+    const twoCol = buildTwoColumnKeyboard([
+      { text: "A", callback_data: "a" },
+      { text: "B", callback_data: "b" },
+      { text: "C", callback_data: "c" },
+    ]);
+    expect(twoCol).toHaveLength(2);
+    expect(twoCol[0]).toHaveLength(2);
+    expect(twoCol[1]).toHaveLength(1);
   });
 });
 
