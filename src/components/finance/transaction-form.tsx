@@ -49,6 +49,7 @@ interface TransactionFormProps {
   isEditMode?: boolean;
   submitLabel?: string;
   compact?: boolean;
+  showAllFields?: boolean;
 }
 
 const TRANSACTION_TYPES: TransactionType[] = ["needs", "wants", "income", "savings", "investments"];
@@ -97,6 +98,7 @@ export function TransactionForm({
   isEditMode = false,
   submitLabel = "Save Transaction",
   compact = false,
+  showAllFields = false,
 }: TransactionFormProps) {
   const formId = useId();
   const typeId = `${formId}-type`;
@@ -183,8 +185,8 @@ export function TransactionForm({
   ];
 
   const [shakeKey, setShakeKey] = useState(0);
-  const [showDetails, setShowDetails] = useState(false);
-  const [showKeypad, setShowKeypad] = useState(true);
+  const [showDetails, setShowDetails] = useState(showAllFields);
+  const [showKeypad, setShowKeypad] = useState(!showAllFields);
   const [keypadValue, setKeypadValue] = useState<string>(() =>
     defaultValues?.amount !== undefined ? String(defaultValues.amount) : ""
   );
@@ -443,7 +445,7 @@ export function TransactionForm({
             </div>
           </div>
 
-          {/* Type Pills */}
+          {/* Type Pills — single horizontal row with no wrap bloat */}
           <div className="space-y-1.5">
             <Label id={typeId} className="text-xs text-muted-foreground">
               Type
@@ -452,7 +454,7 @@ export function TransactionForm({
               role="group"
               aria-labelledby={typeId}
               aria-describedby={errors.type ? typeErrorId : undefined}
-              className="flex flex-wrap gap-1.5"
+              className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-0.5"
             >
               {TRANSACTION_TYPES.map((type) => {
                 const active = selectedType === type;
@@ -463,7 +465,7 @@ export function TransactionForm({
                     aria-pressed={active}
                     onClick={() => setValue("type", type, { shouldValidate: true })}
                     className={cn(
-                      "px-3 py-1 rounded-full text-xs font-medium border transition-all duration-100 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-medium border transition-all duration-100 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       active
                         ? TYPE_PILL_ACTIVE_STYLES[type]
                         : "border-border bg-secondary/40 text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -530,82 +532,139 @@ export function TransactionForm({
             </Popover>
           </div>
 
-          {/* Progressive Disclosure: Optional Details */}
-          <div className="border-t border-border pt-3">
-            <button
-              type="button"
-              aria-expanded={showDetails}
-              onClick={handleToggleDetails}
-              className="w-full flex items-center justify-between text-xs font-medium text-muted-foreground hover:text-foreground transition-colors py-1"
-            >
-              <span>
-                {showDetails
-                  ? "Hide details"
-                  : `+ Details${activeAccountName ? ` · ${activeAccountName}` : ""}`}
-              </span>
-              <ChevronDown
-                className={cn(
-                  "h-4 w-4 transition-transform duration-150",
-                  showDetails && "rotate-180"
-                )}
-              />
-            </button>
+          {/* Account / Description / Notes — always visible in Edit sheet, toggled in Quick Add */}
+          {showAllFields ? (
+            <div className="space-y-3 pt-1">
+              <div className="space-y-1.5 min-w-0">
+                <Label htmlFor={accountId} className="text-xs text-muted-foreground">
+                  Account
+                </Label>
+                <Select
+                  value={watch("accountId") || "none"}
+                  onValueChange={(value) =>
+                    setValue("accountId", value === "none" ? null : value)
+                  }
+                  disabled={accountsLoading}
+                >
+                  <SelectTrigger id={accountId} className="w-full bg-background">
+                    <SelectValue placeholder="Select" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No account</SelectItem>
+                    {accounts?.map((account) => (
+                      <SelectItem key={account.id} value={account.id}>
+                        {account.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-            {showDetails && (
-              <div className="space-y-3 pt-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1.5 min-w-0">
-                  <Label htmlFor={accountId} className="text-xs text-muted-foreground">
-                    Account
-                  </Label>
-                  <Select
-                    value={watch("accountId") || "none"}
-                    onValueChange={(value) =>
-                      setValue("accountId", value === "none" ? null : value)
-                    }
-                    disabled={accountsLoading}
-                  >
-                    <SelectTrigger id={accountId} className="w-full bg-background">
-                      <SelectValue placeholder="Select" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">No account</SelectItem>
-                      {accounts?.map((account) => (
-                        <SelectItem key={account.id} value={account.id}>
-                          {account.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
                   <Label htmlFor={descriptionId} className="text-xs text-muted-foreground">
                     Description
                   </Label>
                   <Input
                     id={descriptionId}
-                    placeholder="What was this for?"
-                    className="bg-background"
+                    placeholder="What for?"
+                    className="bg-background h-9 text-sm"
                     onFocus={() => setShowKeypad(false)}
                     {...register("description")}
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <Label htmlFor={notesId} className="text-xs text-muted-foreground">
                     Notes
                   </Label>
                   <Input
                     id={notesId}
-                    placeholder="Any additional notes..."
-                    className="bg-background"
+                    placeholder="Optional..."
+                    className="bg-background h-9 text-sm"
                     onFocus={() => setShowKeypad(false)}
                     {...register("notes")}
                   />
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="border-t border-border pt-3">
+              <button
+                type="button"
+                aria-expanded={showDetails}
+                onClick={handleToggleDetails}
+                className="w-full flex items-center justify-between text-xs font-medium text-muted-foreground hover:text-foreground transition-colors py-1"
+              >
+                <span>
+                  {showDetails
+                    ? "Hide details"
+                    : `+ Details${activeAccountName ? ` · ${activeAccountName}` : ""}`}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    "h-4 w-4 transition-transform duration-150",
+                    showDetails && "rotate-180"
+                  )}
+                />
+              </button>
+
+              {showDetails && (
+                <div className="space-y-3 pt-3">
+                  <div className="space-y-1.5 min-w-0">
+                    <Label htmlFor={accountId} className="text-xs text-muted-foreground">
+                      Account
+                    </Label>
+                    <Select
+                      value={watch("accountId") || "none"}
+                      onValueChange={(value) =>
+                        setValue("accountId", value === "none" ? null : value)
+                      }
+                      disabled={accountsLoading}
+                    >
+                      <SelectTrigger id={accountId} className="w-full bg-background">
+                        <SelectValue placeholder="Select" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">No account</SelectItem>
+                        {accounts?.map((account) => (
+                          <SelectItem key={account.id} value={account.id}>
+                            {account.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor={descriptionId} className="text-xs text-muted-foreground">
+                      Description
+                    </Label>
+                    <Input
+                      id={descriptionId}
+                      placeholder="What was this for?"
+                      className="bg-background"
+                      onFocus={() => setShowKeypad(false)}
+                      {...register("description")}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor={notesId} className="text-xs text-muted-foreground">
+                      Notes
+                    </Label>
+                    <Input
+                      id={notesId}
+                      placeholder="Any additional notes..."
+                      className="bg-background"
+                      onFocus={() => setShowKeypad(false)}
+                      {...register("notes")}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Docked Mobile Keypad (thumb zone, right above submit footer) */}

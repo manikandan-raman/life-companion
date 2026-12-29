@@ -1,17 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { parseISO } from "date-fns";
-import { Copy, Loader2, Trash2 } from "lucide-react";
+import { Copy, Loader2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { TransactionForm } from "@/components/finance/transaction-form";
 import {
@@ -28,6 +29,11 @@ interface EditTransactionDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+interface ViewportBox {
+  maxHeight: number;
+  bottomOffset: number;
+}
+
 function parseTransactionDate(value: Date | string): Date {
   if (value instanceof Date) return value;
   const parsed = parseISO(value);
@@ -41,11 +47,40 @@ export function EditTransactionDialog({
 }: EditTransactionDialogProps) {
   const router = useRouter();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [viewportBox, setViewportBox] = useState<ViewportBox | null>(null);
   const createTransaction = useCreateTransaction();
   const updateTransaction = useUpdateTransaction();
   const deleteTransaction = useDeleteTransaction();
 
   const isBusy = updateTransaction.isPending || deleteTransaction.isPending;
+
+  // Keep sheet positioned above the OS keyboard on iOS Safari
+  useEffect(() => {
+    if (!open || typeof window === "undefined" || !window.visualViewport) {
+      return;
+    }
+
+    const vv = window.visualViewport;
+    const update = () => {
+      const keyboardOffset = Math.max(
+        0,
+        window.innerHeight - vv.height - vv.offsetTop
+      );
+      setViewportBox({
+        maxHeight: Math.round(vv.height * 0.92),
+        bottomOffset: Math.round(keyboardOffset),
+      });
+    };
+
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      setViewportBox(null);
+    };
+  }, [open]);
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -142,58 +177,97 @@ export function EditTransactionDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
-        <DialogHeader className="flex flex-row items-center justify-between space-y-0 pr-8">
-          <DialogTitle>Edit Transaction</DialogTitle>
-          <DialogDescription className="sr-only">
-            Update transaction details, duplicate, or delete this transaction.
-          </DialogDescription>
-          {transaction && !confirmingDelete && (
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2 text-muted-foreground hover:text-foreground"
-                onClick={handleDuplicate}
-                disabled={isBusy}
-              >
-                <Copy aria-hidden="true" className="h-4 w-4 mr-1" />
-                Duplicate
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2 text-muted-foreground hover:text-destructive"
-                onClick={() => setConfirmingDelete(true)}
-                disabled={isBusy}
-              >
-                <Trash2 aria-hidden="true" className="h-4 w-4 mr-1" />
-                Delete
-              </Button>
-            </div>
-          )}
-        </DialogHeader>
-
+    <Sheet open={open} onOpenChange={handleOpenChange}>
+      <SheetContent
+        side="bottom"
+        showCloseButton={false}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="flex flex-col gap-0 overflow-hidden rounded-t-3xl border-border bg-card p-0 max-h-[92dvh] md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-lg md:rounded-2xl md:bottom-6 md:border"
+        style={
+          viewportBox
+            ? {
+                maxHeight: `${viewportBox.maxHeight}px`,
+                bottom:
+                  viewportBox.bottomOffset > 0
+                    ? `${viewportBox.bottomOffset}px`
+                    : undefined,
+              }
+            : undefined
+        }
+      >
         <div
-          className="accordion-grid"
+          aria-hidden="true"
+          className="mx-auto mt-2.5 mb-1 h-1 w-10 shrink-0 rounded-full bg-border md:hidden"
+        />
+
+        <SheetHeader className="shrink-0 flex flex-row items-center justify-between gap-2 px-4 pt-2 pb-3 border-b border-border space-y-0 text-left">
+          <SheetTitle className="font-display text-base sm:text-lg truncate">
+            Edit Transaction
+          </SheetTitle>
+          <SheetDescription className="sr-only">
+            Update transaction details, duplicate, or delete this transaction.
+          </SheetDescription>
+          <div className="flex items-center gap-0.5 shrink-0">
+            {transaction && !confirmingDelete && (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Duplicate transaction"
+                  title="Duplicate"
+                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                  onClick={handleDuplicate}
+                  disabled={isBusy}
+                >
+                  <Copy aria-hidden="true" className="h-4 w-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Delete transaction"
+                  title="Delete"
+                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                  onClick={() => setConfirmingDelete(true)}
+                  disabled={isBusy}
+                >
+                  <Trash2 aria-hidden="true" className="h-4 w-4" />
+                </Button>
+              </>
+            )}
+            <SheetClose asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Close"
+                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </Button>
+            </SheetClose>
+          </div>
+        </SheetHeader>
+
+        {/* Inline delete confirmation */}
+        <div
+          className="accordion-grid shrink-0"
           data-open={confirmingDelete}
           aria-hidden={!confirmingDelete}
           inert={!confirmingDelete}
         >
-          <div className="accordion-inner">
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm">
-              <span className="text-destructive font-medium">
+          <div className="accordion-inner px-4 pt-3">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm">
+              <span className="text-destructive font-medium text-xs sm:text-sm">
                 Delete this transaction?
               </span>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2.5 transition-transform active:scale-95"
+                  className="h-7 px-2.5 text-xs"
                   onClick={() => setConfirmingDelete(false)}
                   disabled={isBusy}
                   tabIndex={confirmingDelete ? 0 : -1}
@@ -204,7 +278,7 @@ export function EditTransactionDialog({
                   type="button"
                   variant="destructive"
                   size="sm"
-                  className="h-7 px-2.5 transition-transform active:scale-95"
+                  className="h-7 px-2.5 text-xs"
                   onClick={handleDelete}
                   disabled={isBusy}
                   tabIndex={confirmingDelete ? 0 : -1}
@@ -227,6 +301,8 @@ export function EditTransactionDialog({
           <TransactionForm
             key={transaction.id}
             isEditMode
+            compact
+            showAllFields
             defaultValues={{
               type: transaction.type as TransactionType,
               amount: parseFloat(String(transaction.amount)),
@@ -245,7 +321,7 @@ export function EditTransactionDialog({
             submitLabel="Save Changes"
           />
         )}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

@@ -336,22 +336,25 @@ export function DashboardClient() {
                 className="rounded-2xl bg-card border border-border overflow-hidden gap-0"
               >
                 <div className="p-3 sm:p-4 border-b border-border flex items-center justify-between gap-2 flex-wrap">
-                  <TabsList className="w-full sm:w-auto h-9 bg-secondary border border-border p-0.5 rounded-full">
+                  <TabsList
+                    className="w-full sm:w-auto h-9 bg-secondary border border-border p-0.5 rounded-full"
+                    indicatorClassName="rounded-full bg-primary border-0 dark:bg-primary dark:border-transparent"
+                  >
                     <TabsTrigger
                       value="allocation"
-                      className="rounded-full px-3.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground dark:data-[state=active]:bg-primary dark:data-[state=active]:text-primary-foreground dark:data-[state=active]:border-transparent"
+                      className="rounded-full px-3.5 text-xs font-semibold data-[state=active]:text-primary-foreground"
                     >
                       50/30/20
                     </TabsTrigger>
                     <TabsTrigger
                       value="limits"
-                      className="rounded-full px-3.5 text-xs font-semibold gap-1.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground dark:data-[state=active]:bg-primary dark:data-[state=active]:text-primary-foreground dark:data-[state=active]:border-transparent"
+                      className="rounded-full px-3.5 text-xs font-semibold gap-1.5 data-[state=active]:text-primary-foreground"
                     >
                       Limits
                       {overBudgetCount > 0 && (
                         <span
                           className={cn(
-                            "inline-flex items-center justify-center rounded-full px-1.5 h-4 text-[10px] font-bold tabular-nums",
+                            "inline-flex items-center justify-center rounded-full px-1.5 h-4 text-[10px] font-bold tabular-nums transition-colors duration-150",
                             activeInsightTab === "limits"
                               ? "bg-white/20 text-white"
                               : "bg-destructive/15 text-destructive"
@@ -363,7 +366,7 @@ export function DashboardClient() {
                     </TabsTrigger>
                     <TabsTrigger
                       value="spending"
-                      className="rounded-full px-3.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground dark:data-[state=active]:bg-primary dark:data-[state=active]:text-primary-foreground dark:data-[state=active]:border-transparent"
+                      className="rounded-full px-3.5 text-xs font-semibold data-[state=active]:text-primary-foreground"
                     >
                       Spending
                     </TabsTrigger>

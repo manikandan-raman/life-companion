@@ -874,6 +874,7 @@ html[data-privacy="true"] .privacy-blur-chart text {
   .accordion-grid,
   .accordion-grid > *,
   [data-slot="progress-indicator"],
+  [data-slot="tabs-indicator"],
   [data-slot="button"] {
     transition: none !important;
   }
