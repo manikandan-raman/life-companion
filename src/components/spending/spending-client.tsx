@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { createElement, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { startOfMonth, endOfMonth } from "date-fns";
@@ -35,13 +35,10 @@ import {
 } from "@/hooks/use-transactions";
 import { mapToTransactionWithRelations } from "@/lib/transaction-mappers";
 import { CHART_COLORS, CHART_COLORS_HEX, ENTITY_COLORS } from "@/lib/colors";
-import { iconMap } from "@/lib/icons";
+import { getIcon } from "@/lib/icons";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { TransactionWithRelations } from "@/types";
 
-const formatINR = formatCurrency;
-
-// Custom donut tooltip (mirrors the dashboard spending-breakdown card)
 interface CustomTooltipProps {
   payload?: Array<{
     name: string;
@@ -60,17 +57,17 @@ function CustomTooltip({ payload, active, colorMap }: CustomTooltipProps) {
   const color = colorMap[name] || data.payload.fill || ENTITY_COLORS.gray.hex;
 
   return (
-    <div className="bg-popover border border-border rounded-lg px-3 py-2 shadow-lg">
+    <div className="bg-popover border border-border rounded-lg px-3 py-2">
       <div className="flex items-center gap-2">
         <div
-          className="w-3 h-3 rounded-full shrink-0"
+          className="w-2.5 h-2.5 rounded-full shrink-0"
           style={{ backgroundColor: color }}
         />
         <span className="text-sm font-medium text-popover-foreground">
           {name}
         </span>
       </div>
-      <p className="text-sm text-muted-foreground mt-1 pl-5">
+      <p className="font-mono text-xs text-muted-foreground mt-1 pl-4 tabular-nums">
         {formatCurrency(value)}
       </p>
     </div>
@@ -82,7 +79,6 @@ export function SpendingClient() {
   const [editingTransaction, setEditingTransaction] =
     useState<TransactionWithRelations | null>(null);
 
-  // Seed the month from URL (?month=1-12&year=YYYY), fall back to current month
   const initialDate = useMemo(() => {
     const monthParam = Number(searchParams.get("month"));
     const yearParam = Number(searchParams.get("year"));
@@ -112,7 +108,6 @@ export function SpendingClient() {
   );
   const totalSpending = breakdown?.totalSpending || 0;
 
-  // Donut data + color map
   const { chartData, colorMap, colors } = useMemo(() => {
     const data = categories.map((cat) => ({
       name: cat.name,
@@ -127,7 +122,6 @@ export function SpendingClient() {
     return { chartData: data, colorMap: colorMapObj, colors: colorList };
   }, [categories]);
 
-  // 50/30/20 split
   const split = useMemo(() => {
     const needs = summary?.needs.current || 0;
     const wants = summary?.wants.current || 0;
@@ -148,7 +142,7 @@ export function SpendingClient() {
   }, [summary]);
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-background">
       <Header
         title="Spending"
         leftAction={
@@ -156,6 +150,7 @@ export function SpendingClient() {
             <Button
               variant="ghost"
               size="icon"
+              aria-label="Back to dashboard"
               className="h-8 w-8 -ml-1 text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -164,44 +159,46 @@ export function SpendingClient() {
         }
       />
 
-      <div className="px-4 py-6 md:px-6 space-y-5 max-w-4xl mx-auto">
-        {/* Month Picker */}
-        <MonthPicker value={currentDate} onChange={setCurrentDate} />
+      <div className="px-4 py-5 md:px-6 space-y-5 max-w-6xl mx-auto">
+        <div className="flex justify-center lg:justify-start">
+          <MonthPicker value={currentDate} onChange={setCurrentDate} />
+        </div>
 
         {isLoadingBreakdown ? (
-          <>
-            <Skeleton className="h-72 rounded-2xl" />
-            <div className="space-y-2">
-              {[1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} className="h-16 rounded-xl" />
+          <div className="lg:grid lg:grid-cols-12 lg:gap-6 space-y-5 lg:space-y-0">
+            <Skeleton className="h-80 rounded-2xl lg:col-span-5" />
+            <div className="space-y-2.5 lg:col-span-7">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <Skeleton key={i} className="h-16 rounded-2xl" />
               ))}
             </div>
-          </>
+          </div>
         ) : !categories.length || totalSpending === 0 ? (
-          <div className="rounded-2xl overflow-hidden bg-card border border-border/50">
-            <div className="p-8 text-center">
-              <div className="w-12 h-12 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-3">
-                <Layers className="h-6 w-6 text-muted-foreground" />
-              </div>
-              <p className="text-sm text-muted-foreground">
-                No spending data for this month
-              </p>
-              <p className="text-xs text-muted-foreground/70 mt-1">
-                Add transactions to see your spending breakdown
-              </p>
+          <div className="rounded-2xl bg-card border border-dashed border-border p-12 text-center">
+            <div className="w-14 h-14 rounded-2xl bg-secondary flex items-center justify-center mx-auto mb-3">
+              <Layers className="h-7 w-7 text-muted-foreground/60" />
             </div>
+            <p className="text-sm font-medium text-foreground">
+              No spending data for this month
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Add transactions to see your category breakdown.
+            </p>
           </div>
         ) : (
-          <>
-            {/* Hero: total + donut + 50/30/20 split */}
-            <div className="rounded-2xl overflow-hidden bg-card border border-border/50">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+            {/* LEFT: Sticky Total + Donut + 50/30/20 Hairline Strip */}
+            <section className="lg:col-span-5 lg:sticky lg:top-[76px] rounded-2xl bg-card border border-border overflow-hidden">
               <div className="p-5 pb-2 text-center">
-                <p className="text-sm text-muted-foreground">Total Spent</p>
-                <p className="text-3xl font-bold tracking-tight text-foreground mt-0.5 privacy-blur tabular-nums">
-                  {formatINR(totalSpending)}
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Total Spent
+                </p>
+                <p className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-foreground mt-1 privacy-blur tabular-nums">
+                  {formatCurrency(totalSpending)}
                 </p>
               </div>
-              <div className="px-4 pt-1">
+
+              <div className="relative px-4 py-3 flex items-center justify-center">
                 <DonutChart
                   data={chartData}
                   category="amount"
@@ -209,65 +206,76 @@ export function SpendingClient() {
                   valueFormatter={(value) => formatCurrency(value)}
                   colors={colors}
                   showLabel={false}
-                  className="h-52 [&_text]:fill-foreground"
+                  className="h-40 w-40 [&_text]:fill-foreground"
                   customTooltip={(props) => (
                     <CustomTooltip {...props} colorMap={colorMap} />
                   )}
                 />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"
+                >
+                  <span className="font-display text-xl font-bold tabular-nums text-foreground leading-none">
+                    {categories.length}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground mt-1">
+                    {categories.length === 1 ? "category" : "categories"}
+                  </span>
+                </div>
               </div>
-              {/* 50/30/20 split */}
-              <div className="p-4 pt-2 grid grid-cols-3 gap-3">
+
+              <div className="grid grid-cols-3 divide-x divide-border border-t border-border">
                 {split.map((s) => (
-                  <div
-                    key={s.key}
-                    className={cn(
-                      "p-3 rounded-xl border text-center",
-                      s.key === "needs" && "bg-needs/5 border-needs/15",
-                      s.key === "wants" && "bg-wants/5 border-wants/15",
-                      s.key === "savings" && "bg-savings/5 border-savings/15"
-                    )}
-                  >
+                  <div key={s.key} className="p-3.5 text-center min-w-0">
                     <p className="text-[11px] text-muted-foreground font-medium">
                       {s.label}
                     </p>
                     <p
                       className={cn(
-                        "text-sm font-semibold mt-0.5 privacy-blur tabular-nums",
+                        "font-mono text-xs sm:text-sm font-bold mt-0.5 privacy-blur tabular-nums truncate",
                         s.key === "needs" && "text-needs",
                         s.key === "wants" && "text-wants",
                         s.key === "savings" && "text-savings"
                       )}
                     >
-                      {formatCurrency(s.amount)}
+                      {formatCurrency(s.amount, { alwaysDecimals: false })}
                     </p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                    <p className="font-mono text-[11px] text-muted-foreground mt-0.5 tabular-nums">
                       {s.percentage}%
                     </p>
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
 
-            {/* Category accordion */}
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 px-1">
-                <TrendingDown className="h-4 w-4 text-muted-foreground" />
-                <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-                  By Category
-                </h3>
+            {/* RIGHT: Category Accordion */}
+            <section className="lg:col-span-7 space-y-2.5">
+              <div className="flex items-center justify-between px-1">
+                <div className="flex items-center gap-2">
+                  <TrendingDown className="h-4 w-4 text-primary" />
+                  <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    By Category
+                  </h2>
+                </div>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {categories.length} categories
+                </span>
               </div>
-              {categories.map((category, index) => (
-                <CategorySection
-                  key={category.id}
-                  category={category}
-                  color={CHART_COLORS_HEX[index % CHART_COLORS_HEX.length]}
-                  startDate={startDate}
-                  endDate={endDate}
-                  onEditTransaction={setEditingTransaction}
-                />
-              ))}
-            </div>
-          </>
+
+              <div className="space-y-2.5 animate-list-stagger">
+                {categories.map((category, index) => (
+                  <CategorySection
+                    key={category.id}
+                    category={category}
+                    color={CHART_COLORS_HEX[index % CHART_COLORS_HEX.length]}
+                    startDate={startDate}
+                    endDate={endDate}
+                    onEditTransaction={setEditingTransaction}
+                  />
+                ))}
+              </div>
+            </section>
+          </div>
         )}
 
         <div className="h-4" />
@@ -307,54 +315,47 @@ function CategorySection({
     enabled: open,
   });
 
-  // Flatten server groups into a single list (already date-sorted desc)
   const transactions = useMemo(() => {
     const all = (data?.groups || []).flatMap((g) => g.transactions);
     return isUncategorized ? all.filter((t) => !t.category) : all;
   }, [data, isUncategorized]);
 
-  const CategoryIcon = iconMap[category.icon || "circle"] ?? iconMap.circle;
-
   return (
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className="rounded-xl overflow-hidden bg-card border border-border/50"
+      className="rounded-2xl overflow-hidden bg-card border border-border"
     >
-      <CollapsibleTrigger className="w-full p-3 flex items-center gap-3 hover:bg-muted/30 transition-colors">
+      <CollapsibleTrigger className="w-full p-3.5 flex items-center gap-3 hover:bg-secondary/40 transition-colors">
         <div
           className="flex items-center justify-center w-9 h-9 rounded-lg shrink-0"
-          style={{ backgroundColor: `${color}22`, color }}
+          style={{ backgroundColor: `${color}20`, color }}
         >
-          {CategoryIcon ? (
-            <CategoryIcon className="h-4 w-4" strokeWidth={1.75} />
-          ) : (
-            <span
-              className="w-2.5 h-2.5 rounded-full"
-              style={{ backgroundColor: color }}
-            />
-          )}
+          {createElement(getIcon(category.icon || "circle"), {
+            className: "h-4 w-4",
+            strokeWidth: 1.75,
+          })}
         </div>
         <div className="flex-1 min-w-0 text-left">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-medium text-foreground truncate">
               {category.name}
             </p>
-            <span className="text-sm font-semibold text-foreground tabular-nums shrink-0 privacy-blur">
-              {formatCurrency(category.amount)}
+            <span className="font-mono text-sm font-bold text-foreground tabular-nums shrink-0 privacy-blur">
+              {formatCurrency(category.amount, { alwaysDecimals: false })}
             </span>
           </div>
           <div className="flex items-center gap-2 mt-1.5">
-            <div className="flex-1 h-1.5 rounded-full bg-muted/60 overflow-hidden">
+            <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
               <div
-                className="h-full rounded-full transition-all duration-500"
+                className="h-full rounded-full animate-bar-grow"
                 style={{
                   width: `${Math.min(category.percentage, 100)}%`,
                   backgroundColor: color,
                 }}
               />
             </div>
-            <span className="text-[11px] text-muted-foreground shrink-0 tabular-nums">
+            <span className="font-mono text-[11px] text-muted-foreground shrink-0 tabular-nums">
               {category.percentage.toFixed(1)}%
             </span>
           </div>
@@ -368,7 +369,7 @@ function CategorySection({
       </CollapsibleTrigger>
 
       <CollapsibleContent>
-        <div className="px-3 pb-3 pt-1 space-y-1.5 border-t border-border/30">
+        <div className="px-3 pb-3 pt-1.5 space-y-1.5 border-t border-border bg-background/40">
           {category.subCategories.map((sub) => (
             <SubCategoryRow
               key={sub.id}
@@ -410,7 +411,7 @@ function SubCategoryRow({
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger className="w-full flex items-center justify-between gap-2 py-2 px-2 rounded-lg hover:bg-muted/40 transition-colors">
+      <CollapsibleTrigger className="w-full flex items-center justify-between gap-2 py-2 px-2 rounded-lg hover:bg-secondary/50 transition-colors">
         <div className="flex items-center gap-2 min-w-0">
           <ChevronRight
             className={cn(
@@ -419,39 +420,39 @@ function SubCategoryRow({
             )}
           />
           <span className="text-sm text-foreground truncate">{sub.name}</span>
-          <span className="text-[11px] text-muted-foreground shrink-0">
+          <span className="font-mono text-[11px] text-muted-foreground shrink-0 tabular-nums">
             {categoryAmount > 0
               ? `${Math.round((sub.amount / categoryAmount) * 100)}%`
               : "0%"}
           </span>
         </div>
-        <span className="text-sm font-medium text-foreground tabular-nums shrink-0 privacy-blur">
-          {formatCurrency(sub.amount)}
+        <span className="font-mono text-xs sm:text-sm font-semibold text-foreground tabular-nums shrink-0 privacy-blur">
+          {formatCurrency(sub.amount, { alwaysDecimals: false })}
         </span>
       </CollapsibleTrigger>
 
       <CollapsibleContent>
-        <div className="pl-5 pr-1 py-1.5 space-y-2">
+        <div className="pl-5 pr-1 py-1.5">
           {isLoading ? (
-            <>
-              <Skeleton className="h-14 rounded-xl" />
-              <Skeleton className="h-14 rounded-xl" />
-            </>
+            <Skeleton className="h-24 rounded-xl" />
           ) : subTransactions.length === 0 ? (
             <p className="text-xs text-muted-foreground py-2 px-1">
               No transactions found
             </p>
           ) : (
-            subTransactions.map((t) => {
-              const mapped = mapToTransactionWithRelations(t);
-              return (
-                <TransactionCard
-                  key={t.id}
-                  transaction={mapped}
-                  onClick={() => onEditTransaction(mapped)}
-                />
-              );
-            })
+            <div className="rounded-xl bg-card border border-border overflow-hidden divide-y divide-border">
+              {subTransactions.map((t) => {
+                const mapped = mapToTransactionWithRelations(t);
+                return (
+                  <TransactionCard
+                    key={t.id}
+                    variant="compact"
+                    transaction={mapped}
+                    onClick={() => onEditTransaction(mapped)}
+                  />
+                );
+              })}
+            </div>
           )}
         </div>
       </CollapsibleContent>

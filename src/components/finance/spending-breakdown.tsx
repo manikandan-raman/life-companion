@@ -16,6 +16,7 @@ interface SpendingBreakdownProps {
   totalSpending: number;
   isLoading?: boolean;
   detailHref?: string;
+  embedded?: boolean;
 }
 
 // Custom tooltip
@@ -120,6 +121,7 @@ export function SpendingBreakdown({
   totalSpending,
   isLoading = false,
   detailHref,
+  embedded = false,
 }: SpendingBreakdownProps) {
   const [selectedCategory, setSelectedCategory] =
     useState<CategorySpending | null>(null);
@@ -183,11 +185,13 @@ export function SpendingBreakdown({
 
   if (isLoading) {
     return (
-      <div className="rounded-2xl overflow-hidden bg-card border border-border/50">
-        <div className="p-4 pb-3 border-b border-border/30">
-          <Skeleton className="h-5 w-40" />
-        </div>
-        <div className="p-4 space-y-4">
+      <div className={embedded ? "" : "rounded-2xl overflow-hidden bg-card border border-border"}>
+        {!embedded && (
+          <div className="p-4 pb-3 border-b border-border/50">
+            <Skeleton className="h-5 w-40" />
+          </div>
+        )}
+        <div className={embedded ? "space-y-4" : "p-4 space-y-4"}>
           <Skeleton className="h-48 rounded-xl mx-auto max-w-[200px]" />
           <div className="space-y-2">
             {[1, 2, 3, 4].map((i) => (
@@ -201,14 +205,16 @@ export function SpendingBreakdown({
 
   if (!categories.length || totalSpending === 0) {
     return (
-      <div className="rounded-2xl overflow-hidden bg-card border border-border/50">
-        <div className="p-4 pb-3 border-b border-border/30 flex items-center gap-2">
-          <TrendingDown className="h-4 w-4 text-muted-foreground" />
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-            Spending Breakdown
-          </h3>
-        </div>
-        <div className="p-8 text-center">
+      <div className={embedded ? "" : "rounded-2xl overflow-hidden bg-card border border-border"}>
+        {!embedded && (
+          <div className="p-4 pb-3 border-b border-border/50 flex items-center gap-2">
+            <TrendingDown className="h-4 w-4 text-muted-foreground" />
+            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+              Spending Breakdown
+            </h3>
+          </div>
+        )}
+        <div className={embedded ? "py-6 text-center" : "p-8 text-center"}>
           <div className="w-12 h-12 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-3">
             <Layers className="h-6 w-6 text-muted-foreground" />
           </div>
@@ -224,9 +230,9 @@ export function SpendingBreakdown({
   }
 
   return (
-    <div className="rounded-2xl overflow-hidden bg-card border border-border/50">
+    <div className={embedded ? "" : "rounded-2xl overflow-hidden bg-card border border-border"}>
       {/* Header */}
-      <div className="p-4 pb-3 border-b border-border/30">
+      <div className={embedded ? "pb-3" : "p-4 pb-3 border-b border-border/50"}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {selectedCategory ? (
@@ -239,13 +245,17 @@ export function SpendingBreakdown({
                 <ArrowLeft className="h-4 w-4 mr-1" />
                 Back
               </Button>
-            ) : (
+            ) : !embedded ? (
               <>
                 <TrendingDown className="h-4 w-4 text-muted-foreground" />
                 <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
                   Spending Breakdown
                 </h3>
               </>
+            ) : (
+              <span className="text-xs font-medium text-muted-foreground">
+                By category
+              </span>
             )}
           </div>
           {selectedCategory ? (

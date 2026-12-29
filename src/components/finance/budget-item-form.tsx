@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useAccounts, useCategories } from "@/hooks/use-accounts";
-import { Loader2, Target, Receipt } from "lucide-react";
+import { Loader2, Target, ReceiptIndianRupee } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type FormValues = z.infer<typeof budgetItemSchema>;
@@ -104,7 +104,7 @@ export function BudgetItemForm({
         >
           <TabsList aria-labelledby={typeLabelId} className="grid w-full grid-cols-2">
             <TabsTrigger value="payment" className="gap-2">
-              <Receipt className="h-4 w-4" />
+              <ReceiptIndianRupee className="h-4 w-4" />
               Payment
             </TabsTrigger>
             <TabsTrigger value="limit" className="gap-2">

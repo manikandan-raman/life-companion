@@ -5,6 +5,7 @@ import { ThemeProvider } from "next-themes";
 import { useState, type ReactNode } from "react";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { PrivacyProvider } from "@/components/privacy-provider";
+import { SplashProvider } from "@/components/splash-screen";
 
 interface ProvidersProps {
   children: ReactNode;
@@ -36,7 +37,9 @@ export function Providers({ children }: ProvidersProps) {
         disableTransitionOnChange
       >
         <PrivacyProvider>
-          <ErrorBoundary>{children}</ErrorBoundary>
+          <SplashProvider>
+            <ErrorBoundary>{children}</ErrorBoundary>
+          </SplashProvider>
         </PrivacyProvider>
       </ThemeProvider>
     </QueryClientProvider>

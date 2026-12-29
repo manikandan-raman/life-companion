@@ -10,21 +10,16 @@ interface NetWorthChartProps {
   isLoading?: boolean;
 }
 
-export function NetWorthChart({ data, isLoading = false }: NetWorthChartProps) {
-  const valueFormatter = (value: number) => {
-    if (value >= 10000000) {
-      return `₹${(value / 10000000).toFixed(1)}Cr`;
-    }
-    if (value >= 100000) {
-      return `₹${(value / 100000).toFixed(1)}L`;
-    }
-    if (value >= 1000) {
-      return `₹${(value / 1000).toFixed(1)}K`;
-    }
-    return `₹${value.toLocaleString("en-IN")}`;
-  };
+function formatCompactINR(value: number): string {
+  const sign = value < 0 ? "-" : "";
+  const abs = Math.abs(value);
+  if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(1)}Cr`;
+  if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(1)}L`;
+  if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(0)}K`;
+  return `${sign}₹${Math.round(abs).toLocaleString("en-IN")}`;
+}
 
-  // Format dates for display
+export function NetWorthChart({ data, isLoading = false }: NetWorthChartProps) {
   const chartData = data.map((item) => ({
     date: new Date(item.date).toLocaleDateString("en-IN", {
       month: "short",
@@ -59,7 +54,7 @@ export function NetWorthChart({ data, isLoading = false }: NetWorthChartProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-center text-muted-foreground py-8">
+          <p className="text-center text-muted-foreground py-8 text-sm">
             No historical data available. Create snapshots to track your net
             worth over time.
           </p>
@@ -69,34 +64,35 @@ export function NetWorthChart({ data, isLoading = false }: NetWorthChartProps) {
   }
 
   return (
-    <Card>
+    <Card className="overflow-hidden">
       <CardHeader className="pb-3">
         <CardTitle className="text-base font-medium">Net Worth Trend</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-3 sm:px-6">
         <AreaChart
           className="h-64 [&_text]:fill-foreground"
           data={chartData}
           index="date"
           categories={["Assets", "Net Worth", "Liabilities"]}
           colors={["emerald", "blue", "rose"]}
-          valueFormatter={valueFormatter}
-          showLegend={true}
+          valueFormatter={formatCompactINR}
+          yAxisWidth={72}
+          showLegend={false}
           showGridLines={true}
           showAnimation={true}
           curveType="monotone"
         />
-        <div className="flex justify-center gap-6 mt-4">
+        <div className="flex justify-center gap-5 mt-4 flex-wrap">
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-emerald-500" />
+            <div className="w-2.5 h-2.5 rounded-full bg-income" />
             <span className="text-xs text-muted-foreground">Assets</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-blue-500" />
+            <div className="w-2.5 h-2.5 rounded-full bg-primary" />
             <span className="text-xs text-muted-foreground">Net Worth</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-rose-500" />
+            <div className="w-2.5 h-2.5 rounded-full bg-destructive" />
             <span className="text-xs text-muted-foreground">Liabilities</span>
           </div>
         </div>
@@ -104,4 +100,3 @@ export function NetWorthChart({ data, isLoading = false }: NetWorthChartProps) {
     </Card>
   );
 }
-

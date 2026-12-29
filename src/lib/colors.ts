@@ -29,7 +29,7 @@ export const ENTITY_COLORS = {
     cssVar: "var(--accent-amber)"
   },
   red: { 
-    hex: "#ef4444", 
+    hex: "#e06c6c", 
     label: "Red",
     cssVar: "var(--accent-red)"
   },
@@ -122,7 +122,7 @@ export const CHART_COLORS_HEX = [
   ENTITY_COLORS.pink.hex,
   ENTITY_COLORS.cyan.hex,
   ENTITY_COLORS.indigo.hex,
-  "#f43f5e", // rose
+  "#e06c6c", // rose (soft coral tuned for OLED dark)
   "#14b8a6", // teal
   "#f97316", // orange
 ] as const;

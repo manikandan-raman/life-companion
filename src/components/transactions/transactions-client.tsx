@@ -3,17 +3,24 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { startOfMonth, endOfMonth, parseISO, format, isValid, isToday, isYesterday } from "date-fns";
+import {
+  startOfMonth,
+  endOfMonth,
+  parseISO,
+  format,
+  isValid,
+  isToday,
+  isYesterday,
+} from "date-fns";
 import {
   Plus,
   Search,
   X,
-  TrendingUp,
-  TrendingDown,
-  Wallet,
   CalendarDays,
   Download,
   SlidersHorizontal,
+  ArrowUpRight,
+  ArrowDownRight,
 } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { TransactionCard } from "@/components/finance/transaction-card";
@@ -21,7 +28,6 @@ import { EditTransactionDialog } from "@/components/finance/edit-transaction-dia
 import { MonthPicker } from "@/components/finance/month-picker";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,6 +38,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetFooter,
+} from "@/components/ui/sheet";
 import { useGroupedTransactions } from "@/hooks/use-transactions";
 import { useAccounts, useCategories } from "@/hooks/use-accounts";
 import { mapToTransactionWithRelations } from "@/lib/transaction-mappers";
@@ -47,6 +61,15 @@ const ALLOWED_TYPES: TransactionType[] = [
   "investments",
 ];
 
+const TYPE_PILLS: Array<{ value: TransactionType | "all"; label: string }> = [
+  { value: "all", label: "All" },
+  { value: "income", label: "Income" },
+  { value: "needs", label: "Needs" },
+  { value: "wants", label: "Wants" },
+  { value: "savings", label: "Savings" },
+  { value: "investments", label: "Invest" },
+];
+
 function parseDateParam(value: string | null): Date | null {
   if (!value) return null;
   const parsed = parseISO(value);
@@ -59,6 +82,11 @@ function formatGroupDateHeading(dateStr: string): string {
   if (isToday(parsed)) return "Today";
   if (isYesterday(parsed)) return "Yesterday";
   return format(parsed, "EEE, d MMM");
+}
+
+function toPaise(raw: string | number): number {
+  const num = typeof raw === "string" ? parseFloat(raw) : raw;
+  return Number.isFinite(num) ? Math.round(num * 100) : 0;
 }
 
 export function TransactionsClient() {
@@ -81,22 +109,13 @@ export function TransactionsClient() {
   }, []);
 
   const [currentDate, setCurrentDate] = useState<Date>(initialMonth);
-  const [customFrom, setCustomFrom] = useState<string>(
-    () => (parseDateParam(searchParams.get("from")) ? searchParams.get("from")! : "")
+  const [customFrom, setCustomFrom] = useState<string>(() =>
+    parseDateParam(searchParams.get("from")) ? searchParams.get("from")! : ""
   );
-  const [customTo, setCustomTo] = useState<string>(
-    () => (parseDateParam(searchParams.get("to")) ? searchParams.get("to")! : "")
+  const [customTo, setCustomTo] = useState<string>(() =>
+    parseDateParam(searchParams.get("to")) ? searchParams.get("to")! : ""
   );
-  const [showAdvanced, setShowAdvanced] = useState<boolean>(
-    () =>
-      Boolean(
-        searchParams.get("account") ||
-          searchParams.get("category") ||
-          searchParams.get("subCategory") ||
-          searchParams.get("from") ||
-          searchParams.get("to")
-      )
-  );
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] =
     useState<TransactionWithRelations | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>(
@@ -137,7 +156,7 @@ export function TransactionsClient() {
   const startDate = isCustomRange ? parsedFrom! : startOfMonth(currentDate);
   const endDate = isCustomRange ? parsedTo! : endOfMonth(currentDate);
 
-  // Debounce search using useEffect
+  // Debounce search
   useEffect(() => {
     if (debounceTimeoutRef.current) {
       clearTimeout(debounceTimeoutRef.current);
@@ -211,31 +230,57 @@ export function TransactionsClient() {
     sortOrder,
   });
 
-  const groups = data?.groups || [];
+  const groups = useMemo(() => data?.groups ?? [], [data?.groups]);
   const totalTransactions = data?.total || 0;
 
-  // Calculate summary stats in integer paise to avoid floating-point drift
-  const summaryPaise = groups.reduce(
-    (acc, group) => {
-      group.transactions.forEach((t) => {
-        const amount =
-          typeof t.amount === "string" ? parseFloat(t.amount) : t.amount;
-        const paise = Number.isFinite(amount) ? Math.round(amount * 100) : 0;
+  // Compute summary stats + daily stats (in integer paise) & peak spend day for mini bars
+  const { summary, groupMeta, maxDayExpensePaise } = useMemo(() => {
+    let totalIncome = 0;
+    let totalExpense = 0;
+    let peakExpense = 0;
+    const meta = new Map<string, { net: number; expensePaise: number }>();
+
+    for (const group of groups) {
+      let dayIncome = 0;
+      let dayExpense = 0;
+      for (const t of group.transactions) {
+        const paise = toPaise(t.amount);
         if (t.type === "income") {
-          acc.income += paise;
+          dayIncome += paise;
         } else {
-          acc.expense += paise;
+          dayExpense += paise;
         }
+      }
+      totalIncome += dayIncome;
+      totalExpense += dayExpense;
+      if (dayExpense > peakExpense) peakExpense = dayExpense;
+      meta.set(group.date, {
+        net: (dayIncome - dayExpense) / 100,
+        expensePaise: dayExpense,
       });
-      return acc;
-    },
-    { income: 0, expense: 0 }
-  );
-  const summary = {
-    income: summaryPaise.income / 100,
-    expense: summaryPaise.expense / 100,
-    balance: (summaryPaise.income - summaryPaise.expense) / 100,
-  };
+    }
+
+    return {
+      summary: {
+        income: totalIncome / 100,
+        expense: totalExpense / 100,
+        balance: (totalIncome - totalExpense) / 100,
+      },
+      groupMeta: meta,
+      maxDayExpensePaise: peakExpense,
+    };
+  }, [groups]);
+
+  const spentRatio =
+    summary.income > 0 ? Math.min((summary.expense / summary.income) * 100, 100) : 0;
+  const isOverIncome = summary.income > 0 && summary.expense > summary.income;
+
+  const secondaryFilterCount =
+    (selectedAccountId !== "all" ? 1 : 0) +
+    (selectedCategoryId !== "all" ? 1 : 0) +
+    (selectedSubCategoryId !== "all" ? 1 : 0) +
+    (isCustomRange ? 1 : 0) +
+    (sortOrder !== "desc" ? 1 : 0);
 
   const hasActiveFilters =
     transactionType !== "all" ||
@@ -254,6 +299,7 @@ export function TransactionsClient() {
     setCustomTo("");
     setSearchQuery("");
     setDebouncedSearch("");
+    setSortOrder("desc");
   };
 
   const handleExportCsv = () => {
@@ -289,8 +335,124 @@ export function TransactionsClient() {
     (s) => s.id === selectedSubCategoryId
   )?.name;
 
+  // Shared filter form controls (rendered inside mobile Sheet and desktop side rail)
+  const renderFilterControls = (idPrefix: string) => (
+    <div className="space-y-3.5">
+      <div className="space-y-1.5">
+        <Label htmlFor={`${idPrefix}-sort`} className="text-xs text-muted-foreground">
+          Sort Order
+        </Label>
+        <Select
+          value={sortOrder}
+          onValueChange={(value) => setSortOrder(value as "asc" | "desc")}
+        >
+          <SelectTrigger id={`${idPrefix}-sort`} className="w-full">
+            <SelectValue placeholder="Sort Order" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="desc">Newest First</SelectItem>
+            <SelectItem value="asc">Oldest First</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor={`${idPrefix}-account`} className="text-xs text-muted-foreground">
+          Account
+        </Label>
+        <Select value={selectedAccountId} onValueChange={setSelectedAccountId}>
+          <SelectTrigger id={`${idPrefix}-account`} className="w-full">
+            <SelectValue placeholder="All Accounts" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Accounts</SelectItem>
+            {accounts?.map((account) => (
+              <SelectItem key={account.id} value={account.id}>
+                {account.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor={`${idPrefix}-category`} className="text-xs text-muted-foreground">
+          Category
+        </Label>
+        <Select
+          value={selectedCategoryId}
+          onValueChange={handleCategoryFilterChange}
+        >
+          <SelectTrigger id={`${idPrefix}-category`} className="w-full">
+            <SelectValue placeholder="All Categories" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Categories</SelectItem>
+            {categories?.map((category) => (
+              <SelectItem key={category.id} value={category.id}>
+                {category.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor={`${idPrefix}-sub-category`} className="text-xs text-muted-foreground">
+          Sub-category
+        </Label>
+        <Select
+          value={selectedSubCategoryId}
+          onValueChange={setSelectedSubCategoryId}
+          disabled={
+            selectedCategoryId === "all" || subCategoriesForCategory.length === 0
+          }
+        >
+          <SelectTrigger id={`${idPrefix}-sub-category`} className="w-full">
+            <SelectValue placeholder="All" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All</SelectItem>
+            {subCategoriesForCategory.map((sub) => (
+              <SelectItem key={sub.id} value={sub.id}>
+                {sub.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="space-y-1.5">
+          <Label htmlFor={`${idPrefix}-date-from`} className="text-xs text-muted-foreground">
+            From
+          </Label>
+          <Input
+            id={`${idPrefix}-date-from`}
+            type="date"
+            value={customFrom}
+            onChange={(e) => setCustomFrom(e.target.value)}
+            className="appearance-none text-xs"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={`${idPrefix}-date-to`} className="text-xs text-muted-foreground">
+            To
+          </Label>
+          <Input
+            id={`${idPrefix}-date-to`}
+            type="date"
+            value={customTo}
+            onChange={(e) => setCustomTo(e.target.value)}
+            className="appearance-none text-xs"
+          />
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-background">
       <Header
         title="Transactions"
         action={
@@ -302,12 +464,12 @@ export function TransactionsClient() {
               onClick={handleExportCsv}
               disabled={isLoading || totalTransactions === 0}
             >
-              <Download aria-hidden="true" className="h-4 w-4 mr-2" />
+              <Download aria-hidden="true" className="h-4 w-4 mr-1.5" />
               Export CSV
             </Button>
             <Link href="/transactions/new">
               <Button size="sm">
-                <Plus aria-hidden="true" className="h-4 w-4 mr-2" />
+                <Plus aria-hidden="true" className="h-4 w-4 mr-1.5" />
                 Add Transaction
               </Button>
             </Link>
@@ -315,489 +477,489 @@ export function TransactionsClient() {
         }
       />
 
-      <div className="px-4 py-6 md:px-6 space-y-5 max-w-4xl mx-auto">
-        {/* Primary Filters */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <MonthPicker
-            value={currentDate}
-            onChange={(d) => {
-              setCurrentDate(d);
-              setCustomFrom("");
-              setCustomTo("");
-            }}
-            ariaLabel="Filter by month"
-          />
+      <div className="px-4 py-5 md:px-6 max-w-6xl mx-auto">
+        <div className="lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+          {/* MAIN LEDGER COLUMN */}
+          <div className="lg:col-span-8 space-y-4">
+            {/* Mobile Month Picker */}
+            <div className="flex justify-center lg:hidden">
+              <MonthPicker
+                value={currentDate}
+                onChange={(d) => {
+                  setCurrentDate(d);
+                  setCustomFrom("");
+                  setCustomTo("");
+                }}
+                ariaLabel="Filter by month"
+              />
+            </div>
 
-          <div className="relative flex-1">
-            <Search
-              aria-hidden="true"
-              className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
-            />
-            <Input
-              aria-label="Search transactions"
-              placeholder="Search transactions..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9"
-            />
-          </div>
+            {/* Compact Search + Mobile Filter Trigger Row */}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search
+                  aria-hidden="true"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+                />
+                <Input
+                  aria-label="Search transactions"
+                  placeholder="Search transactions..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9 pr-8 bg-card border-border"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setDebouncedSearch("");
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
 
-          <Select
-            value={transactionType}
-            onValueChange={(value) =>
-              setTransactionType(value as TransactionType | "all")
-            }
-          >
-            <SelectTrigger
+              <Button
+                type="button"
+                variant={secondaryFilterCount > 0 ? "secondary" : "outline"}
+                onClick={() => setFilterSheetOpen(true)}
+                aria-label="Open filters"
+                className={cn(
+                  "lg:hidden shrink-0 h-9 px-3 gap-1.5 border-border bg-card",
+                  secondaryFilterCount > 0 && "border-primary/40 text-foreground"
+                )}
+              >
+                <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
+                {secondaryFilterCount > 0 && (
+                  <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold tabular-nums">
+                    {secondaryFilterCount}
+                  </span>
+                )}
+              </Button>
+            </div>
+
+            {/* 1-Tap Horizontal Type Pill Strip */}
+            <div
+              role="group"
               aria-label="Filter by transaction type"
-              className="w-full sm:w-32.5"
+              className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-0.5"
             >
-              <SelectValue placeholder="All Types" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Types</SelectItem>
-              <SelectItem value="income">Income</SelectItem>
-              <SelectItem value="needs">Needs</SelectItem>
-              <SelectItem value="wants">Wants</SelectItem>
-              <SelectItem value="savings">Savings</SelectItem>
-              <SelectItem value="investments">Investments</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={sortOrder}
-            onValueChange={(value) => setSortOrder(value as "asc" | "desc")}
-          >
-            <SelectTrigger
-              aria-label="Sort transactions"
-              className="w-full sm:w-32.5"
-            >
-              <SelectValue placeholder="Sort Order" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="desc">Newest First</SelectItem>
-              <SelectItem value="asc">Oldest First</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Button
-            type="button"
-            variant={showAdvanced ? "secondary" : "outline"}
-            size="icon"
-            aria-label="Toggle more filters"
-            aria-expanded={showAdvanced}
-            onClick={() => setShowAdvanced((prev) => !prev)}
-            className="shrink-0 w-full sm:w-9"
-          >
-            <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
-            <span className="sm:hidden ml-2">More Filters</span>
-          </Button>
-        </div>
-
-        {/* Advanced Filters (smooth CSS grid-rows accordion) */}
-        <div
-          className="accordion-grid"
-          data-open={showAdvanced}
-          aria-hidden={!showAdvanced}
-          inert={!showAdvanced}
-        >
-          <div className="accordion-inner">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 p-3.5 rounded-xl bg-muted/30 border border-border/50">
-            <div className="space-y-1.5">
-              <Label htmlFor="filter-account" className="text-xs text-muted-foreground">
-                Account
-              </Label>
-              <Select
-                value={selectedAccountId}
-                onValueChange={setSelectedAccountId}
-              >
-                <SelectTrigger id="filter-account" className="w-full">
-                  <SelectValue placeholder="All Accounts" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Accounts</SelectItem>
-                  {accounts?.map((account) => (
-                    <SelectItem key={account.id} value={account.id}>
-                      {account.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {TYPE_PILLS.map((pill) => {
+                const isActive = transactionType === pill.value;
+                return (
+                  <button
+                    key={pill.value}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setTransactionType(pill.value)}
+                    className={cn(
+                      "shrink-0 h-8 px-3.5 rounded-full text-xs font-semibold transition-colors border whitespace-nowrap",
+                      isActive
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-card text-muted-foreground border-border hover:text-foreground hover:bg-secondary"
+                    )}
+                  >
+                    {pill.label}
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="filter-category" className="text-xs text-muted-foreground">
-                Category
-              </Label>
-              <Select
-                value={selectedCategoryId}
-                onValueChange={handleCategoryFilterChange}
-              >
-                <SelectTrigger id="filter-category" className="w-full">
-                  <SelectValue placeholder="All Categories" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Categories</SelectItem>
-                  {categories?.map((category) => (
-                    <SelectItem key={category.id} value={category.id}>
-                      {category.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {/* Active Filter Chips (secondary filters + search) */}
+            {(isCustomRange ||
+              selectedAccountId !== "all" ||
+              selectedCategoryId !== "all" ||
+              selectedSubCategoryId !== "all" ||
+              debouncedSearch) && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {isCustomRange && (
+                  <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
+                    <span className="font-mono text-[11px]">
+                      {customFrom} → {customTo}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Remove date range filter"
+                      onClick={() => {
+                        setCustomFrom("");
+                        setCustomTo("");
+                      }}
+                      className="ml-0.5 hover:bg-muted rounded p-0.5"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                )}
+                {selectedAccountId !== "all" && (
+                  <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
+                    <span>{activeAccountName || "Account"}</span>
+                    <button
+                      type="button"
+                      aria-label="Remove account filter"
+                      onClick={() => setSelectedAccountId("all")}
+                      className="ml-0.5 hover:bg-muted rounded p-0.5"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                )}
+                {selectedCategoryId !== "all" && (
+                  <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
+                    <span>{selectedCategory?.name || "Category"}</span>
+                    <button
+                      type="button"
+                      aria-label="Remove category filter"
+                      onClick={() => handleCategoryFilterChange("all")}
+                      className="ml-0.5 hover:bg-muted rounded p-0.5"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                )}
+                {selectedSubCategoryId !== "all" && (
+                  <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
+                    <span>{activeSubCategoryName || "Sub-category"}</span>
+                    <button
+                      type="button"
+                      aria-label="Remove sub-category filter"
+                      onClick={() => setSelectedSubCategoryId("all")}
+                      className="ml-0.5 hover:bg-muted rounded p-0.5"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                )}
+                {debouncedSearch && (
+                  <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
+                    <span>&quot;{debouncedSearch}&quot;</span>
+                    <button
+                      type="button"
+                      aria-label="Remove search filter"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setDebouncedSearch("");
+                      }}
+                      className="ml-0.5 hover:bg-muted rounded p-0.5"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                )}
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="text-xs text-muted-foreground hover:text-foreground underline-offset-4 hover:underline ml-1"
+                >
+                  Clear all
+                </button>
+              </div>
+            )}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="filter-sub-category" className="text-xs text-muted-foreground">
-                Sub-category
-              </Label>
-              <Select
-                value={selectedSubCategoryId}
-                onValueChange={setSelectedSubCategoryId}
-                disabled={
-                  selectedCategoryId === "all" ||
-                  subCategoriesForCategory.length === 0
-                }
-              >
-                <SelectTrigger id="filter-sub-category" className="w-full">
-                  <SelectValue placeholder="All" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All</SelectItem>
-                  {subCategoriesForCategory.map((sub) => (
-                    <SelectItem key={sub.id} value={sub.id}>
-                      {sub.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="filter-date-from" className="text-xs text-muted-foreground">
-                From
-              </Label>
-              <Input
-                id="filter-date-from"
-                type="date"
-                value={customFrom}
-                onChange={(e) => setCustomFrom(e.target.value)}
-                className="appearance-none"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="filter-date-to" className="text-xs text-muted-foreground">
-                To
-              </Label>
-              <Input
-                id="filter-date-to"
-                type="date"
-                value={customTo}
-                onChange={(e) => setCustomTo(e.target.value)}
-                className="appearance-none"
-                tabIndex={showAdvanced ? 0 : -1}
-              />
-            </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Active Filters */}
-        {hasActiveFilters && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs text-muted-foreground">Filters:</span>
-            {isCustomRange && (
-              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
-                <span>
-                  {customFrom} → {customTo}
+            {/* Mobile Single-Line D08 Net Summary Bar */}
+            {!isLoading && totalTransactions > 0 && (
+              <div className="lg:hidden rounded-xl bg-card border border-border px-3 py-2.5 flex items-center justify-between gap-2 text-xs font-mono tabular-nums">
+                <span className="text-income font-semibold truncate privacy-blur">
+                  +{formatCurrency(summary.income, { alwaysDecimals: false })}
                 </span>
-                <button
-                  type="button"
-                  aria-label="Remove date range filter"
-                  onClick={() => {
-                    setCustomFrom("");
-                    setCustomTo("");
-                  }}
-                  className="ml-1 hover:bg-muted rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </Badge>
-            )}
-            {transactionType !== "all" && (
-              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
-                <span className="capitalize">{transactionType}</span>
-                <button
-                  type="button"
-                  aria-label={`Remove ${transactionType} filter`}
-                  onClick={() => setTransactionType("all")}
-                  className="ml-1 hover:bg-muted rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </Badge>
-            )}
-            {selectedAccountId !== "all" && (
-              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
-                <span>{activeAccountName || "Account"}</span>
-                <button
-                  type="button"
-                  aria-label="Remove account filter"
-                  onClick={() => setSelectedAccountId("all")}
-                  className="ml-1 hover:bg-muted rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </Badge>
-            )}
-            {selectedCategoryId !== "all" && (
-              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
-                <span>{selectedCategory?.name || "Category"}</span>
-                <button
-                  type="button"
-                  aria-label="Remove category filter"
-                  onClick={() => handleCategoryFilterChange("all")}
-                  className="ml-1 hover:bg-muted rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </Badge>
-            )}
-            {selectedSubCategoryId !== "all" && (
-              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
-                <span>{activeSubCategoryName || "Sub-category"}</span>
-                <button
-                  type="button"
-                  aria-label="Remove sub-category filter"
-                  onClick={() => setSelectedSubCategoryId("all")}
-                  className="ml-1 hover:bg-muted rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </Badge>
-            )}
-            {debouncedSearch && (
-              <Badge variant="secondary" className="gap-1 pl-2 pr-1 h-6 animate-chip-in">
-                <span>&quot;{debouncedSearch}&quot;</span>
-                <button
-                  type="button"
-                  aria-label="Remove search filter"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setDebouncedSearch("");
-                  }}
-                  className="ml-1 hover:bg-muted rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </Badge>
-            )}
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="text-xs text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
-            >
-              Clear all
-            </button>
-          </div>
-        )}
-
-        {/* Summary Strip */}
-        {!isLoading && totalTransactions > 0 && (
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            <div className="flex items-center gap-2 sm:gap-2.5 p-2.5 sm:p-3 rounded-xl bg-income/5 border border-income/10 min-w-0">
-              <div className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg bg-income/15 shrink-0">
-                <TrendingUp className="h-4 w-4 text-income" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] text-muted-foreground font-medium truncate">
-                  Income
-                </p>
-                <p className="text-xs sm:text-sm font-semibold text-income tabular-nums truncate privacy-blur">
-                  <span className="sm:hidden">
-                    {formatCurrency(summary.income, { alwaysDecimals: false })}
-                  </span>
-                  <span className="hidden sm:inline">
-                    {formatCurrency(summary.income)}
-                  </span>
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-2.5 p-2.5 sm:p-3 rounded-xl bg-destructive/5 border border-destructive/10 min-w-0">
-              <div className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg bg-destructive/15 shrink-0">
-                <TrendingDown className="h-4 w-4 text-destructive" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] text-muted-foreground font-medium truncate">
-                  Expenses
-                </p>
-                <p className="text-xs sm:text-sm font-semibold text-destructive tabular-nums truncate privacy-blur">
-                  <span className="sm:hidden">
-                    {formatCurrency(summary.expense, { alwaysDecimals: false })}
-                  </span>
-                  <span className="hidden sm:inline">
-                    {formatCurrency(summary.expense)}
-                  </span>
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-2.5 p-2.5 sm:p-3 rounded-xl bg-primary/5 border border-primary/10 min-w-0">
-              <div className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg bg-primary/15 shrink-0">
-                <Wallet className="h-4 w-4 text-primary" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] text-muted-foreground font-medium truncate">
-                  Balance
-                </p>
-                <p
+                <span className="text-border">|</span>
+                <span className="text-destructive font-semibold truncate privacy-blur">
+                  -{formatCurrency(summary.expense, { alwaysDecimals: false })}
+                </span>
+                <span className="text-border">|</span>
+                <span
                   className={cn(
-                    "text-xs sm:text-sm font-semibold tabular-nums truncate privacy-blur",
-                    summary.balance >= 0 ? "text-income" : "text-destructive"
+                    "font-bold truncate privacy-blur",
+                    summary.balance >= 0 ? "text-primary" : "text-destructive"
                   )}
                 >
                   {summary.balance >= 0 ? "" : "-"}
-                  <span className="sm:hidden">
-                    {formatCurrency(Math.abs(summary.balance), {
-                      alwaysDecimals: false,
-                    })}
-                  </span>
-                  <span className="hidden sm:inline">
-                    {formatCurrency(Math.abs(summary.balance))}
-                  </span>
+                  {formatCurrency(Math.abs(summary.balance), {
+                    alwaysDecimals: false,
+                  })}
+                </span>
+              </div>
+            )}
+
+            {/* Count + Mobile Export CSV */}
+            {!isLoading && (
+              <div className="flex items-center justify-between px-0.5">
+                <p className="text-xs font-medium text-muted-foreground tabular-nums">
+                  {totalTransactions} transaction
+                  {totalTransactions !== 1 ? "s" : ""}
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="md:hidden h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                  onClick={handleExportCsv}
+                  disabled={totalTransactions === 0}
+                >
+                  <Download aria-hidden="true" className="h-3.5 w-3.5 mr-1" />
+                  Export CSV
+                </Button>
+              </div>
+            )}
+
+            {/* Grouped Ledger List */}
+            {isLoading ? (
+              <div className="space-y-5">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="space-y-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-32 rounded-2xl" />
+                  </div>
+                ))}
+              </div>
+            ) : groups.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border bg-card py-12 px-4 text-center">
+                <div className="flex justify-center mb-4">
+                  <div className="w-14 h-14 rounded-2xl bg-secondary flex items-center justify-center">
+                    <CalendarDays className="h-7 w-7 text-muted-foreground/60" />
+                  </div>
+                </div>
+                <h3 className="font-semibold mb-1">
+                  {hasActiveFilters
+                    ? "No matching transactions"
+                    : "No transactions yet"}
+                </h3>
+                <p className="text-sm text-muted-foreground mb-5 max-w-xs mx-auto">
+                  {hasActiveFilters
+                    ? "Try adjusting or clearing your active filters"
+                    : "Start tracking your finances by adding your first transaction"}
+                </p>
+                <div className="flex items-center justify-center gap-2.5 flex-wrap">
+                  {hasActiveFilters && (
+                    <Button variant="outline" size="sm" onClick={clearFilters}>
+                      Clear filters
+                    </Button>
+                  )}
+                  <Link href="/transactions/new">
+                    <Button size="sm">
+                      <Plus className="h-4 w-4 mr-1.5" />
+                      Add Transaction
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {groups.map(({ date, transactions }, groupIndex) => {
+                  const meta = groupMeta.get(date) ?? { net: 0, expensePaise: 0 };
+                  const spendBarPct =
+                    maxDayExpensePaise > 0 && meta.expensePaise > 0
+                      ? Math.max(8, Math.round((meta.expensePaise / maxDayExpensePaise) * 100))
+                      : 0;
+
+                  return (
+                    <section
+                      key={date}
+                      style={{
+                        animation: `slideUp 0.28s ease-out ${Math.min(groupIndex * 0.04, 0.2)}s both`,
+                      }}
+                    >
+                      {/* Sticky Date Header with Proportional Mini Spend Bar */}
+                      <div
+                        className="sticky z-10 py-1.5 px-1 bg-background/95 backdrop-blur-md flex items-center justify-between gap-3"
+                        style={{
+                          top: "calc(env(safe-area-inset-top, 0px) + 60px)",
+                        }}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground truncate">
+                            {formatGroupDateHeading(date)}
+                          </span>
+                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground tabular-nums">
+                            {transactions.length}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          {spendBarPct > 0 && (
+                            <div
+                              aria-hidden="true"
+                              className="w-12 sm:w-16 h-1.5 rounded-full bg-secondary overflow-hidden"
+                            >
+                              <div
+                                className="h-full rounded-full bg-expense/80 animate-bar-grow"
+                                style={{ width: `${spendBarPct}%` }}
+                              />
+                            </div>
+                          )}
+                          <span
+                            className={cn(
+                              "font-mono text-xs font-semibold tabular-nums privacy-blur",
+                              meta.net >= 0
+                                ? "text-income"
+                                : "text-muted-foreground"
+                            )}
+                          >
+                            {meta.net >= 0 ? "+" : "-"}
+                            {formatCurrency(Math.abs(meta.net), {
+                              alwaysDecimals: false,
+                            })}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Grouped Hairline Ledger Card */}
+                      <div className="mt-1 rounded-2xl bg-card border border-border overflow-hidden divide-y divide-border">
+                        {transactions.map((transaction) => {
+                          const mapped = mapToTransactionWithRelations(transaction);
+                          return (
+                            <TransactionCard
+                              key={transaction.id}
+                              variant="compact"
+                              transaction={mapped}
+                              onClick={() => setEditingTransaction(mapped)}
+                            />
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* DESKTOP STICKY RIGHT RAIL (Summary + Always-On Filters) */}
+          <aside className="hidden lg:flex lg:flex-col lg:gap-4 lg:col-span-4 lg:sticky lg:top-[76px]">
+            {/* Month Picker & Summary Card */}
+            <div className="rounded-2xl bg-card border border-border p-4 space-y-4">
+              <div className="flex justify-center">
+                <MonthPicker
+                  value={currentDate}
+                  onChange={(d) => {
+                    setCurrentDate(d);
+                    setCustomFrom("");
+                    setCustomTo("");
+                  }}
+                  ariaLabel="Filter by month"
+                />
+              </div>
+
+              <div className="space-y-1 pt-2 border-t border-border">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Net Flow
+                </span>
+                <p
+                  className={cn(
+                    "font-display text-2xl font-bold tracking-tight tabular-nums privacy-blur",
+                    summary.balance >= 0 ? "text-primary" : "text-destructive"
+                  )}
+                >
+                  {summary.balance >= 0 ? "" : "-"}
+                  {formatCurrency(Math.abs(summary.balance))}
                 </p>
               </div>
-            </div>
-          </div>
-        )}
 
-        {/* Transaction Count & Mobile CSV export */}
-        {!isLoading && (
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">
-              {totalTransactions} transaction
-              {totalTransactions !== 1 ? "s" : ""} found
-            </p>
+              {/* Slim Income/Expense Ratio Bar */}
+              <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden flex">
+                {summary.income > 0 && (
+                  <>
+                    <div
+                      className={cn(
+                        "h-full transition-all duration-500",
+                        isOverIncome ? "bg-destructive" : "bg-expense"
+                      )}
+                      style={{ width: `${spentRatio}%` }}
+                    />
+                    {!isOverIncome && (
+                      <div
+                        className="h-full bg-income/70 transition-all duration-500"
+                        style={{ width: `${100 - spentRatio}%` }}
+                      />
+                    )}
+                  </>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border">
+                <div className="space-y-0.5 min-w-0">
+                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <ArrowUpRight className="h-3 w-3 text-income" />
+                    Income
+                  </span>
+                  <p className="font-mono text-sm font-bold text-foreground tabular-nums truncate privacy-blur">
+                    {formatCurrency(summary.income)}
+                  </p>
+                </div>
+                <div className="space-y-0.5 min-w-0 pl-3 border-l border-border">
+                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <ArrowDownRight className="h-3 w-3 text-destructive" />
+                    Expenses
+                  </span>
+                  <p className="font-mono text-sm font-bold text-foreground tabular-nums truncate privacy-blur">
+                    {formatCurrency(summary.expense)}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Always-On Filter Panel */}
+            <div className="rounded-2xl bg-card border border-border p-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <SlidersHorizontal className="h-4 w-4 text-primary" />
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Filters
+                  </h3>
+                </div>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="text-xs text-primary hover:underline underline-offset-4"
+                  >
+                    Clear all
+                  </button>
+                )}
+              </div>
+
+              {renderFilterControls("desktop-filter")}
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      {/* Mobile Bottom Filter Sheet */}
+      <Sheet open={filterSheetOpen} onOpenChange={setFilterSheetOpen}>
+        <SheetContent
+          side="bottom"
+          className="rounded-t-2xl max-h-[85vh] overflow-y-auto bg-card border-t border-border"
+        >
+          <SheetHeader className="pb-2">
+            <SheetTitle>Filter &amp; Sort</SheetTitle>
+            <SheetDescription>
+              Narrow transactions by account, category, or custom date range.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="px-4 pb-2">{renderFilterControls("mobile-filter")}</div>
+          <SheetFooter className="flex-row gap-2 pt-2 border-t border-border">
             <Button
               type="button"
-              variant="ghost"
-              size="sm"
-              className="md:hidden h-8 px-2 text-muted-foreground"
-              onClick={handleExportCsv}
-              disabled={totalTransactions === 0}
+              variant="outline"
+              className="flex-1"
+              onClick={clearFilters}
+              disabled={!hasActiveFilters && sortOrder === "desc"}
             >
-              <Download aria-hidden="true" className="h-4 w-4 mr-1.5" />
-              Export CSV
+              Clear all
             </Button>
-          </div>
-        )}
-
-        {/* Transaction Groups - data comes pre-grouped from server */}
-        {isLoading ? (
-          <div className="space-y-6">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="space-y-3">
-                <Skeleton className="h-5 w-32" />
-                <Skeleton className="h-20 rounded-xl" />
-                <Skeleton className="h-20 rounded-xl" />
-              </div>
-            ))}
-          </div>
-        ) : groups.length === 0 ? (
-          <Card className="border-dashed border-2">
-            <CardContent className="py-12 text-center">
-              <div className="flex justify-center mb-4">
-                <div className="w-16 h-16 rounded-2xl bg-muted/50 flex items-center justify-center">
-                  <CalendarDays className="h-8 w-8 text-muted-foreground/50" />
-                </div>
-              </div>
-              <h3 className="font-medium mb-1">
-                {hasActiveFilters
-                  ? "No matching transactions"
-                  : "No transactions yet"}
-              </h3>
-              <p className="text-sm text-muted-foreground mb-6 max-w-xs mx-auto">
-                {hasActiveFilters
-                  ? "Try adjusting or clearing your active filters"
-                  : "Start tracking your finances by adding your first transaction"}
-              </p>
-              <div className="flex items-center justify-center gap-3">
-                {hasActiveFilters && (
-                  <Button variant="outline" onClick={clearFilters}>
-                    Clear filters
-                  </Button>
-                )}
-                <Link href="/transactions/new">
-                  <Button>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Transaction
-                  </Button>
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-6">
-            {groups.map(({ date, transactions }, groupIndex) => {
-              const dayNetPaise = transactions.reduce((acc, t) => {
-                const amt =
-                  typeof t.amount === "string" ? parseFloat(t.amount) : t.amount;
-                const paise = Number.isFinite(amt) ? Math.round(amt * 100) : 0;
-                return t.type === "income" ? acc + paise : acc - paise;
-              }, 0);
-              const dayNet = dayNetPaise / 100;
-
-              return (
-                <div
-                  key={date}
-                  className="space-y-2"
-                  style={{
-                    animation: `slideUp 0.3s ease-out ${groupIndex * 0.05}s both`,
-                  }}
-                >
-                  {/* Sticky Date Header with Daily Subtotal */}
-                  <div className="sticky top-[61px] md:top-[57px] z-10 -mx-1 px-1 py-1.5 bg-background/90 backdrop-blur-md flex items-center justify-between border-b border-border/30">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {formatGroupDateHeading(date)}
-                    </span>
-                    <span
-                      className={cn(
-                        "text-xs font-semibold tabular-nums privacy-blur",
-                        dayNet >= 0 ? "text-income" : "text-muted-foreground"
-                      )}
-                    >
-                      {dayNet >= 0 ? "+" : "-"}
-                      {formatCurrency(Math.abs(dayNet))}
-                    </span>
-                  </div>
-
-                  {/* Transaction Cards */}
-                  <div className="space-y-2">
-                    {transactions.map((transaction, index) => {
-                      const mapped = mapToTransactionWithRelations(transaction);
-                      return (
-                        <div
-                          key={transaction.id}
-                          style={{
-                            animation: `slideUp 0.3s ease-out ${
-                              groupIndex * 0.05 + index * 0.03
-                            }s both`,
-                          }}
-                        >
-                          <TransactionCard
-                            transaction={mapped}
-                            onClick={() => setEditingTransaction(mapped)}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+            <Button
+              type="button"
+              className="flex-1"
+              onClick={() => setFilterSheetOpen(false)}
+            >
+              Show {totalTransactions}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
       <EditTransactionDialog
         transaction={editingTransaction}

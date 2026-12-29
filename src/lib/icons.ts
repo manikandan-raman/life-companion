@@ -22,7 +22,7 @@ import {
   LifeBuoy,
   Circle,
   ShoppingBasket,
-  Receipt,
+  ReceiptIndianRupee,
   GraduationCap,
   Users,
   UtensilsCrossed,
@@ -172,7 +172,8 @@ export const iconMap: Record<string, LucideIcon> = {
   Pizza: Pizza,
   
   // Education
-  Receipt: Receipt,
+  Receipt: ReceiptIndianRupee,
+  ReceiptIndianRupee: ReceiptIndianRupee,
   GraduationCap: GraduationCap,
   BookOpen: BookOpen,
   School: School,

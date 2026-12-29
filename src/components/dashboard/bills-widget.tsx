@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
-  Receipt,
+  ReceiptIndianRupee,
   ChevronRight,
   AlertCircle,
   Check,
@@ -83,7 +83,7 @@ export function BillsWidget() {
         <div className="p-5 pb-3 border-b border-white/5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Receipt className="h-4 w-4 text-primary" />
+              <ReceiptIndianRupee className="h-4 w-4 text-primary" />
               <h3 className="text-base font-semibold">Monthly Bills</h3>
               {summary && summary.overdue > 0 && (
                 <Badge variant="destructive" className="text-xs py-0 h-5">
@@ -160,7 +160,7 @@ export function BillsWidget() {
                           style={{ color: ENTITY_COLORS.orange.hex }}
                         />
                       ) : (
-                        <Receipt
+                        <ReceiptIndianRupee
                           className="h-4 w-4"
                           style={{ color: DEFAULT_COLORS.bill }}
                         />

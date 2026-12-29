@@ -1,21 +1,22 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
-  ArrowUpDown,
-  Receipt,
+  History,
+  ReceiptIndianRupee,
   Wallet,
-  PieChart,
+  Scale,
   TrendingUp,
   TrendingDown,
-  Tag,
+  Tags,
   Settings,
   LogOut,
   ChevronRight,
-  BarChart3,
-  FileText,
+  PieChart,
+  FileChartColumn,
   Search,
   Plus,
 } from "lucide-react";
@@ -27,15 +28,15 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/transactions", label: "Transactions", icon: ArrowUpDown },
-  { href: "/budgets", label: "Budgets", icon: Receipt },
-  { href: "/spending", label: "Spending", icon: BarChart3 },
-  { href: "/reports", label: "Reports", icon: FileText },
+  { href: "/transactions", label: "Transactions", icon: History },
+  { href: "/budgets", label: "Budgets", icon: ReceiptIndianRupee },
+  { href: "/spending", label: "Spending", icon: PieChart },
+  { href: "/reports", label: "Reports", icon: FileChartColumn },
   { href: "/accounts", label: "Accounts", icon: Wallet },
-  { href: "/networth", label: "Net Worth", icon: PieChart },
+  { href: "/networth", label: "Net Worth", icon: Scale },
   { href: "/assets", label: "Assets", icon: TrendingUp },
   { href: "/liabilities", label: "Liabilities", icon: TrendingDown },
-  { href: "/categories", label: "Categories", icon: Tag },
+  { href: "/categories", label: "Categories", icon: Tags },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -61,24 +62,15 @@ export function SideRail({ onOpenCommand, onQuickAdd }: SideRailProps) {
     <aside className="hidden md:flex fixed left-0 top-0 bottom-0 w-64 flex-col bg-sidebar border-r border-sidebar-border">
       {/* Logo */}
       <div className="flex items-center gap-3 px-6 py-5">
-        <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-primary/10">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            className="w-5 h-5 text-primary"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 6v2" />
-            <path d="M12 16v2" />
-            <path d="M14.5 8H11a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4H9.5" />
-          </svg>
-        </div>
+        <Image
+          src="/icons/icon-96x96.png"
+          alt="MK Digi"
+          width={40}
+          height={40}
+          className="h-10 w-10 rounded-[10px] shrink-0"
+        />
         <div>
-          <h1 className="font-semibold text-sidebar-foreground">MK Digi</h1>
+          <h1 className="font-display font-bold tracking-tight text-sidebar-foreground">MK Digi</h1>
           <p className="text-xs text-muted-foreground">Personal Finance</p>
         </div>
       </div>

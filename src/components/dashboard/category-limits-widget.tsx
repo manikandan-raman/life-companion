@@ -1,5 +1,6 @@
 "use client";
 
+import { createElement } from "react";
 import Link from "next/link";
 import { Target, ChevronRight, AlertTriangle, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,10 +12,20 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { ENTITY_COLORS } from "@/lib/colors";
 import { getIcon } from "@/lib/icons";
 
-export function CategoryLimitsWidget() {
+interface CategoryLimitsWidgetProps {
+  month?: number;
+  year?: number;
+  embedded?: boolean;
+}
+
+export function CategoryLimitsWidget({
+  month: monthProp,
+  year: yearProp,
+  embedded = false,
+}: CategoryLimitsWidgetProps = {}) {
   const today = new Date();
-  const month = today.getMonth() + 1;
-  const year = today.getFullYear();
+  const month = monthProp ?? today.getMonth() + 1;
+  const year = yearProp ?? today.getFullYear();
 
   const { data: budgetData, isLoading } = useBudget({ month, year });
 
@@ -30,9 +41,17 @@ export function CategoryLimitsWidget() {
     }).length || 0;
 
   if (isLoading) {
+    if (embedded) {
+      return (
+        <div className="space-y-3">
+          <Skeleton className="h-14 rounded-xl" />
+          <Skeleton className="h-14 rounded-xl" />
+        </div>
+      );
+    }
     return (
       <div className="card-modern rounded-2xl overflow-hidden">
-        <div className="p-5 pb-3 border-b border-white/5">
+        <div className="p-5 pb-3 border-b border-border">
           <Skeleton className="h-5 w-40" />
         </div>
         <div className="p-5 space-y-4">
@@ -44,11 +63,25 @@ export function CategoryLimitsWidget() {
     );
   }
 
-  // Don't render if no limits are set
+  // Empty state
   if (totalLimits === 0) {
+    const emptyBody = (
+      <div className="text-center py-6">
+        <Target className="h-7 w-7 mx-auto text-muted-foreground/50 mb-2" />
+        <p className="text-sm text-muted-foreground">
+          No spending limits set for this month
+        </p>
+        <Link href="/budgets">
+          <Button size="sm" variant="outline" className="mt-3">
+            Add Spending Limit
+          </Button>
+        </Link>
+      </div>
+    );
+    if (embedded) return emptyBody;
     return (
       <div className="card-modern rounded-2xl overflow-hidden">
-        <div className="p-5 pb-3 border-b border-white/5">
+        <div className="p-5 pb-3 border-b border-border">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Target className="h-4 w-4 text-primary" />
@@ -66,27 +99,59 @@ export function CategoryLimitsWidget() {
             </Link>
           </div>
         </div>
-        <div className="p-5">
-          <div className="text-center py-6">
-            <Target className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
-            <p className="text-sm text-muted-foreground">
-              No spending limits set for this month
-            </p>
-            <Link href="/budgets">
-              <Button size="sm" variant="outline" className="mt-3">
-                Add Spending Limit
-              </Button>
-            </Link>
-          </div>
-        </div>
+        <div className="p-5">{emptyBody}</div>
       </div>
     );
   }
 
+  const limitsBody = (
+    <div className={embedded ? "space-y-3" : "p-5 space-y-3"}>
+      {/* Summary Row */}
+      <div className="flex items-center justify-between text-sm">
+        <span className="text-muted-foreground">
+          {totalLimits} limit{totalLimits !== 1 ? "s" : ""} set
+        </span>
+        {overBudgetCount > 0 ? (
+          <span className="text-destructive flex items-center gap-1">
+            <AlertTriangle className="h-3.5 w-3.5" />
+            {overBudgetCount} over budget
+          </span>
+        ) : (
+          <span className="text-income flex items-center gap-1">
+            <Check className="h-3.5 w-3.5" />
+            All within budget
+          </span>
+        )}
+      </div>
+
+      {/* Limits List */}
+      <div className="space-y-2.5">
+        {limits.map((item) => (
+          <LimitItem key={item.id} item={item} formatAmount={formatAmount} />
+        ))}
+      </div>
+
+      {/* Show more indicator if there are more limits */}
+      {totalLimits > 4 && (
+        <Link href="/budgets?filter=limit">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full text-muted-foreground hover:text-foreground text-xs"
+          >
+            +{totalLimits - 4} more limit{totalLimits - 4 !== 1 ? "s" : ""}
+          </Button>
+        </Link>
+      )}
+    </div>
+  );
+
+  if (embedded) return limitsBody;
+
   return (
     <div className="card-modern rounded-2xl overflow-hidden">
       {/* Header */}
-      <div className="p-5 pb-3 border-b border-white/5">
+      <div className="p-5 pb-3 border-b border-border">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Target className="h-4 w-4 text-primary" />
@@ -110,46 +175,7 @@ export function CategoryLimitsWidget() {
         </div>
       </div>
 
-      {/* Content */}
-      <div className="p-5 space-y-3">
-        {/* Summary Row */}
-        <div className="flex items-center justify-between text-sm mb-2">
-          <span className="text-muted-foreground">
-            {totalLimits} limit{totalLimits !== 1 ? "s" : ""} set
-          </span>
-          {overBudgetCount > 0 ? (
-            <span className="text-destructive flex items-center gap-1">
-              <AlertTriangle className="h-3.5 w-3.5" />
-              {overBudgetCount} over budget
-            </span>
-          ) : (
-            <span className="text-green-500 flex items-center gap-1">
-              <Check className="h-3.5 w-3.5" />
-              All within budget
-            </span>
-          )}
-        </div>
-
-        {/* Limits List */}
-        <div className="space-y-3">
-          {limits.map((item) => (
-            <LimitItem key={item.id} item={item} formatAmount={formatAmount} />
-          ))}
-        </div>
-
-        {/* Show more indicator if there are more limits */}
-        {totalLimits > 4 && (
-          <Link href="/budgets?filter=limit">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full text-muted-foreground hover:text-foreground text-xs"
-            >
-              +{totalLimits - 4} more limit{totalLimits - 4 !== 1 ? "s" : ""}
-            </Button>
-          </Link>
-        )}
-      </div>
+      {limitsBody}
     </div>
   );
 }
@@ -168,13 +194,12 @@ function LimitItem({ item, formatAmount }: LimitItemProps) {
 
   // Get category icon
   const categoryIcon = item.category?.icon || "Target";
-  const CategoryIcon = getIcon(categoryIcon);
 
   return (
     <div
       className={cn(
-        "p-3 rounded-xl bg-muted/30 transition-colors hover:bg-muted/50",
-        isOverBudget && "bg-destructive/10 hover:bg-destructive/15"
+        "p-3 rounded-xl border border-border bg-secondary/40 transition-colors hover:bg-secondary/70",
+        isOverBudget && "border-destructive/30 bg-destructive/10 hover:bg-destructive/15"
       )}
     >
       <div className="flex items-center justify-between mb-2">
@@ -187,14 +212,14 @@ function LimitItem({ item, formatAmount }: LimitItemProps) {
                 : `${ENTITY_COLORS.blue.hex}20`,
             }}
           >
-            <CategoryIcon
-              className="h-3.5 w-3.5"
-              style={{
+            {createElement(getIcon(categoryIcon), {
+              className: "h-3.5 w-3.5",
+              style: {
                 color: isOverBudget
                   ? ENTITY_COLORS.red.hex
                   : ENTITY_COLORS.blue.hex,
-              }}
-            />
+              },
+            })}
           </div>
           <span className="font-medium text-sm truncate">
             {item.name}

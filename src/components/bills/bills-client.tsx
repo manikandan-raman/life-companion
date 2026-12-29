@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Plus, Receipt, AlertCircle, Check, Clock } from "lucide-react";
+import { Plus, ReceiptIndianRupee, AlertCircle, Check, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -142,7 +142,7 @@ export function BillsClient() {
             <Card>
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 text-muted-foreground text-sm">
-                  <Receipt className="h-4 w-4" />
+                  <ReceiptIndianRupee className="h-4 w-4" />
                   Total Due
                 </div>
                 <p className="text-2xl font-bold mt-1 privacy-blur tabular-nums">
@@ -210,7 +210,7 @@ export function BillsClient() {
           ) : bills.length === 0 ? (
             <Card>
               <CardContent className="p-12 text-center">
-                <Receipt className="h-12 w-12 mx-auto text-muted-foreground/50" />
+                <ReceiptIndianRupee className="h-12 w-12 mx-auto text-muted-foreground/50" />
                 <h3 className="mt-4 text-lg font-medium">No bills yet</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Add your recurring monthly bills to track payments

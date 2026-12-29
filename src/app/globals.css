@@ -6,8 +6,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-instrument-sans), "Instrument Sans", sans-serif;
+  --font-mono: var(--font-space-mono), "Space Mono", monospace;
+  --font-display: var(--font-space-grotesk), "Space Grotesk", sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -72,99 +73,99 @@
   --color-accent-gray: var(--accent-gray);
 }
 
-/* Dark mode is the default - Apple/Linear inspired aesthetic */
+/* Dark mode is the default — OLED Pitch & Signal Blue (D08) */
 :root {
   --radius: 0.75rem;
   
-  /* Base colors - Dark theme (default) */
-  --background: oklch(0.075 0 0);
-  --foreground: oklch(0.95 0 0);
+  /* 60% Surface — OLED Pitch */
+  --background: #000000;
+  --foreground: #FAFAFA;
   
-  /* Card surfaces - slightly elevated from background */
-  --card: oklch(0.115 0 0);
-  --card-foreground: oklch(0.95 0 0);
+  /* Card surfaces — Surface Container (#111113) */
+  --card: #111113;
+  --card-foreground: #FAFAFA;
   
-  /* Popover/dropdown */
-  --popover: oklch(0.13 0 0);
-  --popover-foreground: oklch(0.95 0 0);
+  /* Popover/dropdown — Surface Container High (#18181B) */
+  --popover: #18181B;
+  --popover-foreground: #FAFAFA;
   
-  /* Primary accent - Blue (Linear inspired) */
-  --primary: oklch(0.65 0.2 250);
-  --primary-foreground: oklch(0.98 0 0);
+  /* 30% Primary — Signal Blue (#2563EB) */
+  --primary: #2563EB;
+  --primary-foreground: #FFFFFF;
   
-  /* Secondary - Muted gray */
-  --secondary: oklch(0.2 0 0);
-  --secondary-foreground: oklch(0.9 0 0);
+  /* Secondary — Surface Container High with Platinum Silver text */
+  --secondary: #18181B;
+  --secondary-foreground: #E4E4E7;
   
   /* Muted text and backgrounds */
-  --muted: oklch(0.18 0 0);
-  --muted-foreground: oklch(0.6 0 0);
+  --muted: #18181B;
+  --muted-foreground: #A1A1AA;
   
-  /* Accent for hover states */
-  --accent: oklch(0.2 0.015 250);
-  --accent-foreground: oklch(0.95 0 0);
+  /* 10% Accent — Platinum Silver container */
+  --accent: #27272A;
+  --accent-foreground: #E4E4E7;
   
-  /* Destructive actions - Toned-down coral */
-  --destructive: oklch(0.65 0.12 18);
+  /* Destructive actions — Soft Coral (tuned for OLED dark) */
+  --destructive: #E06C6C;
   
-  /* Borders and inputs */
-  --border: oklch(0.25 0 0);
-  --input: oklch(0.2 0 0);
-  --ring: oklch(0.65 0.2 250);
+  /* Hairline borders and inputs */
+  --border: #27272A;
+  --input: #18181B;
+  --ring: #2563EB;
   
-  /* Category colors - Finance specific */
-  /* Income - Toned-down Emerald */
-  --income: oklch(0.68 0.14 160);
-  --income-foreground: oklch(0.15 0.02 160);
+  /* Semantic & Category colors — D08 */
+  /* Income — Semantic Green */
+  --income: #22C55E;
+  --income-foreground: #052E16;
   
-  /* Needs - Blue */
-  --needs: oklch(0.65 0.17 230);
-  --needs-foreground: oklch(0.15 0.03 230);
+  /* Needs — Signal Blue */
+  --needs: #2563EB;
+  --needs-foreground: #FFFFFF;
   
-  /* Wants - Amber/Orange */
-  --wants: oklch(0.75 0.18 65);
-  --wants-foreground: oklch(0.2 0.03 65);
+  /* Wants — Warning Amber */
+  --wants: #F59E0B;
+  --wants-foreground: #1C1002;
   
-  /* Savings - Violet/Purple */
-  --savings: oklch(0.65 0.2 290);
-  --savings-foreground: oklch(0.15 0.03 290);
+  /* Savings — Platinum Silver (10% accent) */
+  --savings: #E4E4E7;
+  --savings-foreground: #111113;
   
   /* Success/Warning states */
-  --success: oklch(0.7 0.18 145);
-  --success-foreground: oklch(0.15 0.03 145);
-  --warning: oklch(0.75 0.18 55);
-  --warning-foreground: oklch(0.2 0.03 55);
+  --success: #22C55E;
+  --success-foreground: #052E16;
+  --warning: #F59E0B;
+  --warning-foreground: #1C1002;
   
-  /* Expense - Toned-down Coral/Salmon for expense visualization */
-  --expense: oklch(0.65 0.12 18);
+  /* Expense — Soft Coral (tuned for OLED dark) */
+  --expense: #E06C6C;
   
   /* Entity accent colors (for color pickers) */
-  --accent-emerald: oklch(0.68 0.14 160);
-  --accent-blue: oklch(0.65 0.2 250);
-  --accent-violet: oklch(0.65 0.2 290);
-  --accent-amber: oklch(0.75 0.18 65);
-  --accent-red: oklch(0.65 0.25 25);
-  --accent-pink: oklch(0.7 0.2 350);
-  --accent-cyan: oklch(0.7 0.15 200);
-  --accent-indigo: oklch(0.6 0.2 270);
-  --accent-gray: oklch(0.55 0 0);
+  --accent-emerald: #22C55E;
+  --accent-blue: #2563EB;
+  --accent-violet: #8B5CF6;
+  --accent-amber: #F59E0B;
+  --accent-red: #E06C6C;
+  --accent-pink: #EC4899;
+  --accent-cyan: #06B6D4;
+  --accent-indigo: #6366F1;
+  --accent-gray: #A1A1AA;
   
-  /* Chart colors */
-  --chart-1: oklch(0.65 0.2 250);
-  --chart-2: oklch(0.68 0.14 160);
-  --chart-3: oklch(0.75 0.18 65);
-  --chart-4: oklch(0.65 0.2 290);
-  --chart-5: oklch(0.65 0.25 25);
+  /* Chart colors — Signal Blue, Platinum Silver, semantic status */
+  --chart-1: #2563EB;
+  --chart-2: #E4E4E7;
+  --chart-3: #22C55E;
+  --chart-4: #F59E0B;
+  --chart-5: #E06C6C;
   
-  /* Sidebar */
-  --sidebar: oklch(0.09 0 0);
-  --sidebar-foreground: oklch(0.95 0 0);
-  --sidebar-primary: oklch(0.65 0.2 250);
-  --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: oklch(0.15 0 0);
-  --sidebar-accent-foreground: oklch(0.95 0 0);
-  --sidebar-border: oklch(0.2 0 0);
-  --sidebar-ring: oklch(0.65 0.2 250);
+  /* Sidebar — Surface Container Low (#0B0B0D) */
+  --sidebar: #0B0B0D;
+  --sidebar-foreground: #FAFAFA;
+  --sidebar-primary: #2563EB;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #18181B;
+  --sidebar-accent-foreground: #FAFAFA;
+  --sidebar-border: #27272A;
+  --sidebar-ring: #2563EB;
 }
 
 /* Light mode variant */
@@ -252,6 +253,11 @@
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
+
+  /* D08 Display & headline typography */
+  h1, h2 {
+    font-family: var(--font-space-grotesk), var(--font-instrument-sans), sans-serif;
+  }
   
   /* Smooth scrolling */
   html {
@@ -338,22 +344,22 @@
   animation: fade-in 0.2s ease-out;
 }
 
-/* Tremor chart dark mode fixes */
+/* Tremor chart dark mode fixes — D08 OLED Pitch & Signal Blue */
 :root {
   /* Override Tremor's default text color in dark mode */
-  --tremor-content-DEFAULT: oklch(0.95 0 0);
-  --tremor-content-emphasis: oklch(0.95 0 0);
-  --tremor-content-subtle: oklch(0.6 0 0);
-  --tremor-background-DEFAULT: oklch(0.075 0 0);
-  --tremor-background-muted: oklch(0.115 0 0);
-  --tremor-background-subtle: oklch(0.18 0 0);
-  --tremor-border-DEFAULT: oklch(0.25 0 0);
+  --tremor-content-DEFAULT: #FAFAFA;
+  --tremor-content-emphasis: #FAFAFA;
+  --tremor-content-subtle: #A1A1AA;
+  --tremor-background-DEFAULT: #000000;
+  --tremor-background-muted: #111113;
+  --tremor-background-subtle: #18181B;
+  --tremor-border-DEFAULT: #27272A;
   
   /* Tremor brand colors for dark mode */
-  --tremor-brand: #3b82f6;
-  --tremor-brand-muted: #1e3a5f;
-  --tremor-brand-subtle: #0f172a;
-  --tremor-brand-inverted: #ffffff;
+  --tremor-brand: #2563EB;
+  --tremor-brand-muted: #002A78;
+  --tremor-brand-subtle: #0B0B0D;
+  --tremor-brand-inverted: #FFFFFF;
 }
 
 .light {
@@ -393,8 +399,9 @@
 .fill-cyan-500, .fill-cyan-400 { fill: #06b6d4 !important; }
 .fill-yellow-500, .fill-yellow-400 { fill: #eab308 !important; }
 .fill-indigo-500, .fill-indigo-400 { fill: #6366f1 !important; }
-.fill-rose-500, .fill-rose-400 { fill: #f43f5e !important; }
+.fill-rose-500, .fill-rose-400 { fill: #e06c6c !important; }
 .fill-teal-500, .fill-teal-400 { fill: #14b8a6 !important; }
+.fill-orange-500, .fill-orange-400 { fill: #f97316 !important; }
 .fill-gray-500, .fill-gray-400 { fill: #6b7280 !important; }
 
 /* Tremor chart tooltip styling */
@@ -488,21 +495,14 @@
     inset 0 -1px 0 rgba(0, 0, 0, 0.05);
 }
 
-/* IMPROVED: Bottom navigation liquid glass - stronger effect */
+/* IMPROVED: Bottom navigation dock — D08 OLED Pitch glass */
 .liquid-glass-nav {
   position: relative;
-  background: linear-gradient(
-    180deg,
-    rgba(30, 30, 40, 0.75) 0%,
-    rgba(20, 20, 30, 0.85) 100%
-  );
-  backdrop-filter: blur(40px) saturate(200%);
-  -webkit-backdrop-filter: blur(40px) saturate(200%);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 
-    0 -4px 30px rgba(0, 0, 0, 0.4),
-    0 -1px 0 rgba(255, 255, 255, 0.05),
-    inset 0 1px 1px rgba(255, 255, 255, 0.06);
+  background: rgba(11, 11, 13, 0.88);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border-top: 1px solid #27272A;
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.03);
 }
 
 /* Noise texture overlay for nav depth */
@@ -527,38 +527,22 @@
   pointer-events: none;
 }
 
-/* Floating glass pill - iOS News style */
+/* Floating navigation dock pill — matches D08 card surface (#111113) */
 .floating-glass-pill {
   position: relative;
-  background: linear-gradient(
-    180deg,
-    rgba(60, 60, 70, 0.65) 0%,
-    rgba(40, 40, 50, 0.75) 100%
-  );
-  backdrop-filter: blur(50px) saturate(180%) brightness(1.1);
-  -webkit-backdrop-filter: blur(50px) saturate(180%) brightness(1.1);
+  background: rgba(17, 17, 19, 0.94);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
   border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 
-    0 8px 40px rgba(0, 0, 0, 0.4),
-    0 2px 10px rgba(0, 0, 0, 0.2),
-    inset 0 1px 1px rgba(255, 255, 255, 0.1),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.1);
+  border: 1px solid #27272A;
 }
 
-/* Noise texture for floating pill */
+/* Noise texture removed in dark D08 for crisp OLED surface match */
 .floating-glass-pill::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-  opacity: 0.04;
-  pointer-events: none;
-  mix-blend-mode: overlay;
+  content: none;
 }
 
-/* Top highlight for 3D effect */
+/* Subtle top hairline sheen only */
 .floating-glass-pill::after {
   content: '';
   position: absolute;
@@ -566,19 +550,17 @@
   border-radius: 9999px;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.12) 0%,
-    transparent 40%
+    rgba(255, 255, 255, 0.03) 0%,
+    transparent 35%
   );
   pointer-events: none;
 }
 
-/* Active nav item - visible dark glass highlight */
+/* Active nav item — D08 Signal Blue tinted pill */
 .nav-item-active {
-  background: rgba(55, 55, 65, 0.9);
-  box-shadow: 
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 1px 3px rgba(0, 0, 0, 0.3);
-  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.14);
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  border-radius: 9999px;
 }
 
 /* Noise texture overlay for depth */
@@ -605,95 +587,60 @@
   pointer-events: none;
 }
 
-/* Card with modern gradient and glow */
+/* Card — D08 flat tonal stepping with 1px hairline border */
 .card-modern {
-  background: linear-gradient(
-    135deg,
-    oklch(0.14 0 0) 0%,
-    oklch(0.11 0 0) 100%
-  );
-  border: 1px solid oklch(0.22 0 0);
-  box-shadow: 
-    0 4px 24px -4px rgba(0, 0, 0, 0.4),
-    0 1px 2px rgba(0, 0, 0, 0.2);
-  transition: all 0.2s ease-out;
+  background: #111113;
+  border: 1px solid #27272A;
+  transition: background-color 100ms ease-out, border-color 100ms ease-out, transform 100ms ease-out;
 }
 
 .card-modern:hover {
-  border-color: oklch(0.28 0 0);
-  box-shadow: 
-    0 8px 32px -4px rgba(0, 0, 0, 0.5),
-    0 1px 2px rgba(0, 0, 0, 0.2);
-  transform: translateY(-1px);
+  background: #18181B;
+  border-color: #3F3F46;
 }
 
 .card-modern:active {
   transform: scale(0.98);
-  transition: transform 0.1s ease-out;
+  transition: transform 100ms ease-out;
 }
 
-/* Variant cards with colored gradients */
+/* Variant cards — D08 tonal surfaces with subtle semantic hairline borders */
 .card-income {
-  background: linear-gradient(
-    135deg,
-    oklch(0.18 0.05 155) 0%,
-    oklch(0.12 0.02 155) 100%
-  );
-  border-color: oklch(0.35 0.1 155 / 0.4);
+  background: #111113;
+  border-color: rgba(34, 197, 94, 0.28);
 }
 
 .card-expense {
-  background: linear-gradient(
-    135deg,
-    oklch(0.16 0.06 25) 0%,
-    oklch(0.11 0.02 25) 100%
-  );
-  border-color: oklch(0.35 0.12 25 / 0.4);
+  background: #111113;
+  border-color: rgba(239, 68, 68, 0.28);
 }
 
 .card-balance {
-  background: linear-gradient(
-    135deg,
-    oklch(0.16 0.04 250) 0%,
-    oklch(0.11 0.02 250) 100%
-  );
-  border-color: oklch(0.35 0.1 250 / 0.4);
+  background: #111113;
+  border-color: rgba(37, 99, 235, 0.35);
 }
 
 .card-networth {
-  background: linear-gradient(
-    135deg,
-    oklch(0.16 0.05 250) 0%,
-    oklch(0.12 0.03 280) 100%
-  );
-  border-color: oklch(0.35 0.1 260 / 0.4);
+  background: #111113;
+  border-color: rgba(228, 228, 231, 0.22);
 }
 
-/* Modern FAB styling */
+/* Modern FAB styling — D08 Signal Blue */
 .fab-modern {
-  background: linear-gradient(
-    135deg,
-    oklch(0.65 0.2 250) 0%,
-    oklch(0.55 0.22 260) 100%
-  );
-  box-shadow: 
-    0 8px 24px -4px oklch(0.5 0.2 250 / 0.5),
-    0 4px 12px -2px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  background: #2563EB;
+  color: #FFFFFF;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  transition: background-color 100ms ease-out, transform 100ms ease-out;
 }
 
 .fab-modern:hover {
-  transform: scale(1.05);
-  box-shadow: 
-    0 12px 32px -4px oklch(0.5 0.2 250 / 0.6),
-    0 6px 16px -2px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background: #1D4ED8;
+  transform: scale(1.04);
 }
 
 .fab-modern:active {
   transform: scale(0.95);
-  transition: transform 0.1s ease-out;
+  transition: transform 100ms ease-out;
 }
 
 /* Staggered animation for cards */
@@ -910,7 +857,15 @@ html[data-privacy="true"] .privacy-blur-chart text {
   .animate-month-next,
   .animate-month-prev,
   .animate-chip-in,
-  .skeleton-shimmer::after {
+  .animate-page-enter,
+  .animate-tab-enter,
+  .animate-bar-grow,
+  .animate-nav-pop,
+  .animate-list-stagger > *,
+  .skeleton-shimmer::after,
+  .splash-stagger-mk,
+  .splash-stagger-digi,
+  .splash-stagger-dot {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
@@ -918,7 +873,8 @@ html[data-privacy="true"] .privacy-blur-chart text {
 
   .accordion-grid,
   .accordion-grid > *,
-  [data-slot="progress-indicator"] {
+  [data-slot="progress-indicator"],
+  [data-slot="button"] {
     transition: none !important;
   }
 }
@@ -1090,3 +1046,123 @@ html[data-privacy="true"] .privacy-blur-chart text {
     transparent 100%
   );
 }
+
+/* L05 — Wordmark Stagger splash screen animation (strictly transform & opacity) */
+@keyframes splash-fade-slide-up {
+  0%, 100% {
+    opacity: 0.25;
+    transform: translateY(5px);
+  }
+  40%, 70% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes splash-pop-dot {
+  0%, 100% {
+    opacity: 0.2;
+    transform: scale(0.5);
+  }
+  40%, 70% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.splash-stagger-mk {
+  transform-origin: center;
+  animation: splash-fade-slide-up 1.8s ease-in-out infinite;
+}
+
+.splash-stagger-digi {
+  transform-origin: center;
+  animation: splash-fade-slide-up 1.8s ease-in-out 200ms infinite;
+}
+
+.splash-stagger-dot {
+  transform-origin: center;
+  animation: splash-pop-dot 1.8s ease-in-out 350ms infinite;
+}
+
+/* ============================================
+   D08 APP-WIDE MOTION UTILITIES
+   Strictly GPU-composited transform & opacity
+   ============================================ */
+
+/* Route-level page transition (template.tsx) */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-enter {
+  animation: page-enter 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* Subtle tab content reveal */
+@keyframes tab-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-tab-enter {
+  animation: tab-enter 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* Proportional bar grow from left */
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-bar-grow {
+  transform-origin: left center;
+  animation: bar-grow 480ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* Active nav icon subtle pop */
+@keyframes nav-pop {
+  0% {
+    transform: scale(0.86);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-nav-pop {
+  animation: nav-pop 200ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* Staggered entrance for grids & lists (capped at 8 items for snappy feel) */
+.animate-list-stagger > * {
+  animation: page-enter 240ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.animate-list-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.animate-list-stagger > *:nth-child(2) { animation-delay: 35ms; }
+.animate-list-stagger > *:nth-child(3) { animation-delay: 70ms; }
+.animate-list-stagger > *:nth-child(4) { animation-delay: 105ms; }
+.animate-list-stagger > *:nth-child(5) { animation-delay: 140ms; }
+.animate-list-stagger > *:nth-child(6) { animation-delay: 175ms; }
+.animate-list-stagger > *:nth-child(7) { animation-delay: 210ms; }
+.animate-list-stagger > *:nth-child(n+8) { animation-delay: 240ms; }

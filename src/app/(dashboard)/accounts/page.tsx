@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Loader2, Wallet } from "lucide-react";
+import { Plus, Loader2, Wallet, Landmark, CreditCard, Banknote } from "lucide-react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -11,11 +11,12 @@ import { AccountCard } from "@/components/finance/account-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -26,7 +27,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAccounts, useCreateAccount, useDeleteAccount, useUpdateAccount } from "@/hooks/use-accounts";
+import {
+  useAccounts,
+  useCreateAccount,
+  useDeleteAccount,
+  useUpdateAccount,
+} from "@/hooks/use-accounts";
 import { accountSchema } from "@/schemas/account";
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -39,11 +45,14 @@ interface FormValues {
   isDefault: boolean;
 }
 
-// Color options imported from centralized config
 const colorOptions = ACCOUNT_COLOR_OPTIONS;
 
 export default function AccountsPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const { data: accounts, isLoading } = useAccounts();
   const createAccount = useCreateAccount();
   const deleteAccount = useDeleteAccount();
@@ -84,12 +93,12 @@ export default function AccountsPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this account?")) return;
-    
+  const handleConfirmDelete = async () => {
+    if (!deletingAccount) return;
     try {
-      await deleteAccount.mutateAsync(id);
+      await deleteAccount.mutateAsync(deletingAccount.id);
       toast.success("Account deleted successfully");
+      setDeletingAccount(null);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to delete account"
@@ -108,78 +117,139 @@ export default function AccountsPage() {
     }
   };
 
-  // Calculate total balance from currentBalance (computed by DB view)
-  const totalBalance = accounts?.reduce(
+  const list = accounts || [];
+  const totalBalance = list.reduce(
     (sum, acc) => sum + parseFloat(String(acc.currentBalance)),
     0
-  ) || 0;
-
-  const formatAmount = formatCurrency;
+  );
+  const bankTotal = list
+    .filter((a) => a.type === "bank")
+    .reduce((sum, acc) => sum + parseFloat(String(acc.currentBalance)), 0);
+  const cashTotal = list
+    .filter((a) => a.type === "cash")
+    .reduce((sum, acc) => sum + parseFloat(String(acc.currentBalance)), 0);
+  const cardTotal = list
+    .filter((a) => a.type === "credit_card")
+    .reduce((sum, acc) => sum + parseFloat(String(acc.currentBalance)), 0);
 
   return (
-    <div className="min-h-screen">
-      <Header title="Accounts" />
+    <div className="min-h-screen bg-background">
+      <Header
+        title="Accounts"
+        action={
+          <div className="hidden md:flex items-center">
+            <Button size="sm" onClick={() => setIsDialogOpen(true)}>
+              <Plus aria-hidden="true" className="h-4 w-4 mr-1.5" />
+              Add Account
+            </Button>
+          </div>
+        }
+      />
 
-      <div className="px-4 py-6 md:px-6 space-y-6 max-w-4xl mx-auto">
-        {/* Total Balance */}
-        <Card className="bg-primary/5 border-primary/20">
-          <CardContent className="py-6 text-center">
-            <p className="text-sm text-muted-foreground mb-1">Total Balance</p>
-            <p className="text-3xl font-bold text-primary privacy-blur tabular-nums">
-              {formatAmount(totalBalance)}
-            </p>
-          </CardContent>
-        </Card>
+      <div className="px-4 py-5 md:px-6 space-y-5 max-w-6xl mx-auto">
+        {/* Flat D08 Balance Hero with Type Breakdown */}
+        <section className="rounded-2xl bg-card border border-border p-5 sm:p-6 space-y-4">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Total Balance
+              </p>
+              <p
+                className={cn(
+                  "font-display text-3xl sm:text-4xl font-bold tracking-tight tabular-nums privacy-blur",
+                  totalBalance >= 0 ? "text-primary" : "text-destructive"
+                )}
+              >
+                {formatCurrency(totalBalance)}
+              </p>
+            </div>
+            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-secondary border border-border text-muted-foreground tabular-nums">
+              {list.length} account{list.length !== 1 ? "s" : ""}
+            </span>
+          </div>
 
-        {/* Accounts List */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Your Accounts</h2>
+          <div className="grid grid-cols-3 gap-3 pt-4 border-t border-border">
+            <div className="space-y-0.5 min-w-0">
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Landmark className="h-3 w-3 shrink-0" />
+                Bank
+              </span>
+              <p className="font-mono text-xs sm:text-sm font-bold text-foreground tabular-nums truncate privacy-blur">
+                {formatCurrency(bankTotal, { alwaysDecimals: false })}
+              </p>
+            </div>
+            <div className="space-y-0.5 min-w-0 pl-3 border-l border-border">
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Banknote className="h-3 w-3 shrink-0" />
+                Cash
+              </span>
+              <p className="font-mono text-xs sm:text-sm font-bold text-foreground tabular-nums truncate privacy-blur">
+                {formatCurrency(cashTotal, { alwaysDecimals: false })}
+              </p>
+            </div>
+            <div className="space-y-0.5 min-w-0 pl-3 border-l border-border">
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <CreditCard className="h-3 w-3 shrink-0" />
+                Cards
+              </span>
+              <p className="font-mono text-xs sm:text-sm font-bold text-foreground tabular-nums truncate privacy-blur">
+                {formatCurrency(cardTotal, { alwaysDecimals: false })}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Accounts Grid */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Your Accounts
+            </h2>
           </div>
 
           {isLoading ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-20 rounded-xl" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {[1, 2, 3, 4].map((i) => (
+                <Skeleton key={i} className="h-20 rounded-2xl" />
               ))}
             </div>
-          ) : accounts?.length === 0 ? (
-            <Card className="border-dashed">
-              <CardContent className="py-12 text-center">
-                <div className="flex justify-center mb-4">
-                  <div className="w-16 h-16 rounded-2xl bg-muted/50 flex items-center justify-center">
-                    <Wallet className="h-8 w-8 text-muted-foreground/50" />
-                  </div>
-                </div>
-                <h3 className="font-medium mb-1">No accounts yet</h3>
-                <p className="text-sm text-muted-foreground mb-6 max-w-xs mx-auto">
-                  Add your first account to start tracking your finances
-                </p>
-                <Button onClick={() => setIsDialogOpen(true)}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Account
-                </Button>
-              </CardContent>
-            </Card>
+          ) : list.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border bg-card py-12 px-4 text-center">
+              <div className="w-14 h-14 rounded-2xl bg-secondary flex items-center justify-center mx-auto mb-4">
+                <Wallet className="h-7 w-7 text-muted-foreground/60" />
+              </div>
+              <h3 className="font-semibold mb-1">No accounts yet</h3>
+              <p className="text-sm text-muted-foreground mb-5 max-w-xs mx-auto">
+                Add your first bank, cash, or credit card account to track
+                balances accurately.
+              </p>
+              <Button onClick={() => setIsDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-1.5" />
+                Add Account
+              </Button>
+            </div>
           ) : (
-            <div className="space-y-3">
-              {accounts?.map((account) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 animate-list-stagger">
+              {list.map((account) => (
                 <AccountCard
                   key={account.id}
                   account={account}
-                  onDelete={() => handleDelete(account.id)}
+                  onDelete={() =>
+                    setDeletingAccount({ id: account.id, name: account.name })
+                  }
                   onSetDefault={() => handleSetDefault(account.id)}
                 />
               ))}
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Floating Action Button - Mobile */}
+        {/* Mobile Floating Action Button (D08 Signal Blue) */}
         <Button
           size="lg"
+          aria-label="Add account"
           onClick={() => setIsDialogOpen(true)}
-          className="md:hidden fixed right-4 bottom-24 h-14 w-14 rounded-full shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all hover:scale-105"
+          className="md:hidden fixed right-4 bottom-24 h-14 w-14 rounded-full fab-modern z-30"
         >
           <Plus className="h-6 w-6" />
         </Button>
@@ -189,9 +259,9 @@ export default function AccountsPage() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Add New Account</DialogTitle>
+            <DialogTitle className="font-display">Add New Account</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 mt-4">
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 mt-2">
             <div className="space-y-2">
               <Label htmlFor="account-name">Account Name</Label>
               <Input
@@ -215,7 +285,7 @@ export default function AccountsPage() {
                 value={selectedType}
                 onValueChange={(v) => setValue("type", v as FormValues["type"])}
               >
-                <SelectTrigger id="account-type">
+                <SelectTrigger id="account-type" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -238,7 +308,7 @@ export default function AccountsPage() {
                   inputMode="decimal"
                   step="0.01"
                   placeholder="0.00"
-                  className="pl-8"
+                  className="pl-8 font-mono tabular-nums"
                   {...register("balance", { valueAsNumber: true })}
                 />
               </div>
@@ -246,7 +316,7 @@ export default function AccountsPage() {
 
             <div className="space-y-2">
               <Label id="account-color-label">Color</Label>
-              <div role="group" aria-labelledby="account-color-label" className="flex gap-2">
+              <div role="group" aria-labelledby="account-color-label" className="flex flex-wrap gap-2">
                 {colorOptions.map((color) => (
                   <button
                     key={color.value}
@@ -280,6 +350,43 @@ export default function AccountsPage() {
               )}
             </Button>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* In-App Delete Confirmation Dialog */}
+      <Dialog
+        open={!!deletingAccount}
+        onOpenChange={(open) => !open && setDeletingAccount(null)}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete account?</DialogTitle>
+            <DialogDescription>
+              This will delete{" "}
+              <span className="font-medium text-foreground">
+                {deletingAccount?.name}
+              </span>
+              . Existing transactions linked to it may be affected.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeletingAccount(null)}
+              disabled={deleteAccount.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={deleteAccount.isPending}
+            >
+              {deleteAccount.isPending ? "Deleting..." : "Delete"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

@@ -17,7 +17,7 @@ import {
   Home,
   Shield,
   CreditCard,
-  Receipt,
+  ReceiptIndianRupee,
   MoreVertical,
   Check,
   AlertCircle,
@@ -50,12 +50,12 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   home: Home,
   shield: Shield,
   "credit-card": CreditCard,
-  receipt: Receipt,
+  receipt: ReceiptIndianRupee,
   "shopping-cart": ShoppingCart,
   car: Car,
   heart: Heart,
   film: Film,
-  utensils: Receipt,
+  utensils: ReceiptIndianRupee,
   "shopping-bag": ShoppingBag,
   "more-horizontal": MoreHorizontal,
   circle: Circle,
@@ -109,7 +109,7 @@ export function BillCard({
   const categoryIcon = bill.category?.icon || "receipt";
   const categoryColor = DEFAULT_COLORS.bill;
   const BillIcon =
-    iconMap[categoryIcon.toLowerCase()] || iconMap[categoryIcon] || Receipt;
+    iconMap[categoryIcon.toLowerCase()] || iconMap[categoryIcon] || ReceiptIndianRupee;
 
   const getDueText = () => {
     const day = bill.dueDay;

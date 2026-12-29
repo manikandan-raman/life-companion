@@ -4,25 +4,32 @@ import { useState } from "react";
 import { RotateCcw, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Header } from "@/components/layout/header";
-import { useBudgetGoal, useUpdateBudgetGoal, useResetBudgetGoal } from "@/hooks/use-budget-goals";
+import {
+  useBudgetGoal,
+  useUpdateBudgetGoal,
+  useResetBudgetGoal,
+} from "@/hooks/use-budget-goals";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { MonthPicker } from "@/components/finance/month-picker";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 export default function BudgetGoalsPage() {
-  // Budget goals state
   const [selectedDate, setSelectedDate] = useState(new Date());
   const selectedMonth = selectedDate.getMonth() + 1;
   const selectedYear = selectedDate.getFullYear();
-  
-  const { data: budgetGoal, isLoading: isLoadingGoal } = useBudgetGoal(selectedMonth, selectedYear);
+
+  const { data: budgetGoal, isLoading: isLoadingGoal } = useBudgetGoal(
+    selectedMonth,
+    selectedYear
+  );
   const updateBudgetGoal = useUpdateBudgetGoal();
   const resetBudgetGoal = useResetBudgetGoal();
-  
-  // Local draft overrides keyed by period+server values (avoids setState in useEffect)
+
   const [draft, setDraft] = useState<{
     key: string;
     needs: number;
@@ -41,11 +48,26 @@ export default function BudgetGoalsPage() {
   const savingsPercentage = activeDraft?.savings ?? serverSavings;
 
   const setNeedsPercentage = (value: number) =>
-    setDraft({ key: goalKey, needs: value, wants: wantsPercentage, savings: savingsPercentage });
+    setDraft({
+      key: goalKey,
+      needs: value,
+      wants: wantsPercentage,
+      savings: savingsPercentage,
+    });
   const setWantsPercentage = (value: number) =>
-    setDraft({ key: goalKey, needs: needsPercentage, wants: value, savings: savingsPercentage });
+    setDraft({
+      key: goalKey,
+      needs: needsPercentage,
+      wants: value,
+      savings: savingsPercentage,
+    });
   const setSavingsPercentage = (value: number) =>
-    setDraft({ key: goalKey, needs: needsPercentage, wants: wantsPercentage, savings: value });
+    setDraft({
+      key: goalKey,
+      needs: needsPercentage,
+      wants: wantsPercentage,
+      savings: value,
+    });
 
   const hasChanges = Boolean(
     budgetGoal &&
@@ -53,17 +75,17 @@ export default function BudgetGoalsPage() {
         wantsPercentage !== serverWants ||
         savingsPercentage !== serverSavings)
   );
-  
-  // Calculate total and check if valid
+
   const total = needsPercentage + wantsPercentage + savingsPercentage;
   const isValidTotal = Math.abs(total - 100) < 0.01;
-    
+  const barDenom = Math.max(total, 100);
+
   const handleSaveBudgetGoal = async () => {
     if (!isValidTotal) {
       toast.error("Percentages must add up to 100%");
       return;
     }
-    
+
     try {
       await updateBudgetGoal.mutateAsync({
         month: selectedMonth,
@@ -77,7 +99,7 @@ export default function BudgetGoalsPage() {
       toast.error("Failed to save budget goal");
     }
   };
-  
+
   const handleResetToDefaults = async () => {
     try {
       await resetBudgetGoal.mutateAsync({
@@ -93,193 +115,191 @@ export default function BudgetGoalsPage() {
     }
   };
 
+  const rows = [
+    {
+      id: "needs",
+      label: "Needs",
+      hint: "Rent, groceries, utilities, essentials",
+      dotClass: "bg-needs",
+      value: needsPercentage,
+      onChange: setNeedsPercentage,
+    },
+    {
+      id: "wants",
+      label: "Wants",
+      hint: "Dining out, entertainment, shopping",
+      dotClass: "bg-wants",
+      value: wantsPercentage,
+      onChange: setWantsPercentage,
+    },
+    {
+      id: "savings",
+      label: "Savings & Investments",
+      hint: "Emergency fund, retirement, wealth",
+      dotClass: "bg-savings",
+      value: savingsPercentage,
+      onChange: setSavingsPercentage,
+    },
+  ];
+
   return (
-    <div className="min-h-screen">
-      <Header 
-        title="Budget Goals" 
+    <div className="min-h-screen bg-background">
+      <Header
+        title="Budget Goals"
         leftAction={
           <Link href="/settings">
-            <Button variant="ghost" size="icon" className="h-9 w-9">
-              <ArrowLeft className="h-5 w-5" />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Back to settings"
+              className="h-8 w-8 -ml-1 text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="h-4 w-4" />
             </Button>
           </Link>
         }
       />
 
-      <div className="px-4 py-6 md:px-6 space-y-6 max-w-4xl mx-auto">
-        {/* Info Card */}
-        <Card className="bg-primary/5 border-primary/20">
-          <CardContent className="p-4">
-            <p className="text-sm text-muted-foreground">
-              The 50/30/20 rule suggests allocating 50% of income to needs, 30% to wants, 
-              and 20% to savings. Customize these percentages for any month to match your financial goals.
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Month Picker */}
-        <div className="flex items-center justify-center">
-          <MonthPicker 
-            value={selectedDate} 
+      <div className="px-4 py-5 md:px-6 space-y-5 max-w-3xl mx-auto">
+        {/* Month Picker + Status */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <MonthPicker
+            value={selectedDate}
             onChange={setSelectedDate}
             monthsToShow={12}
             futureMonths={6}
           />
+          <Badge variant={budgetGoal?.isCustom ? "default" : "secondary"}>
+            {budgetGoal?.isCustom ? "Custom" : "Default 50/30/20"}
+          </Badge>
         </div>
 
-        {/* Budget Goals Card */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
+        {/* Allocation Card */}
+        <section className="rounded-2xl bg-card border border-border overflow-hidden">
+          <div className="p-5 border-b border-border space-y-3">
+            <div className="flex items-baseline justify-between gap-3">
               <div>
-                <CardTitle className="text-lg">Budget Allocation</CardTitle>
-                <CardDescription>
-                  Set your target percentages for this month
-                </CardDescription>
+                <h2 className="font-display text-lg font-bold">
+                  Allocation Target
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Customize percentages for this month. Total must equal 100%.
+                </p>
               </div>
-              {/* Status indicator */}
-              <div className="flex items-center gap-2 text-sm">
-                <div className={`w-2 h-2 rounded-full ${budgetGoal?.isCustom ? 'bg-primary' : 'bg-muted-foreground'}`} />
-                <span className="text-muted-foreground hidden sm:inline">
-                  {budgetGoal?.isCustom 
-                    ? 'Custom' 
-                    : 'Default'}
-                </span>
-              </div>
+              <span
+                className={cn(
+                  "font-mono text-2xl font-bold tabular-nums shrink-0",
+                  isValidTotal ? "text-primary" : "text-destructive"
+                )}
+              >
+                {total.toFixed(0)}%
+              </span>
             </div>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {isLoadingGoal ? (
-              <div className="space-y-4">
-                <div className="h-20 bg-muted animate-pulse rounded-xl" />
-                <div className="h-20 bg-muted animate-pulse rounded-xl" />
-                <div className="h-20 bg-muted animate-pulse rounded-xl" />
-              </div>
-            ) : (
-              <>
-                {/* Percentage inputs - card style */}
-                <div className="space-y-4">
-                  <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/20 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Label htmlFor="needs" className="text-base font-semibold text-blue-400">
-                          Needs
-                        </Label>
-                        <p className="text-xs text-muted-foreground mt-0.5">Essential expenses like rent, groceries, utilities</p>
-                      </div>
-                      <div className="relative w-24">
-                        <Input
-                          id="needs"
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          max={100}
-                          step={1}
-                          value={needsPercentage}
-                          onChange={(e) => setNeedsPercentage(Number(e.target.value))}
-                          className="pr-8 text-right text-lg font-bold h-12 bg-background/50"
-                        />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
-                          %
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Label htmlFor="wants" className="text-base font-semibold text-purple-400">
-                          Wants
-                        </Label>
-                        <p className="text-xs text-muted-foreground mt-0.5">Non-essential like dining out, entertainment, shopping</p>
-                      </div>
-                      <div className="relative w-24">
-                        <Input
-                          id="wants"
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          max={100}
-                          step={1}
-                          value={wantsPercentage}
-                          onChange={(e) => setWantsPercentage(Number(e.target.value))}
-                          className="pr-8 text-right text-lg font-bold h-12 bg-background/50"
-                        />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
-                          %
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Label htmlFor="savings" className="text-base font-semibold text-emerald-400">
-                          Savings & Investments
-                        </Label>
-                        <p className="text-xs text-muted-foreground mt-0.5">Emergency fund, retirement, investments</p>
-                      </div>
-                      <div className="relative w-24">
-                        <Input
-                          id="savings"
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          max={100}
-                          step={1}
-                          value={savingsPercentage}
-                          onChange={(e) => setSavingsPercentage(Number(e.target.value))}
-                          className="pr-8 text-right text-lg font-bold h-12 bg-background/50"
-                        />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
-                          %
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                
-                {/* Total indicator */}
-                <div className={`flex items-center justify-between p-4 rounded-xl ${isValidTotal ? 'bg-muted' : 'bg-destructive/10 border border-destructive/20'}`}>
-                  <span className="text-base font-semibold">Total</span>
-                  <span className={`text-xl font-bold ${isValidTotal ? 'text-primary' : 'text-destructive'}`}>
-                    {total.toFixed(0)}%
-                    {!isValidTotal && <span className="ml-2 text-sm font-normal">(must equal 100%)</span>}
-                  </span>
-                </div>
-                
-                {/* Action buttons */}
-                <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
-                  <Button 
-                    onClick={handleSaveBudgetGoal}
-                    disabled={!hasChanges || !isValidTotal || updateBudgetGoal.isPending}
-                    className="w-full sm:flex-1 h-12"
-                    size="lg"
+
+            {/* Live Proportional Allocation Bar */}
+            <div className="h-2.5 w-full rounded-full bg-secondary overflow-hidden flex">
+              <div
+                className="h-full bg-needs transition-all duration-300"
+                style={{
+                  width: `${Math.max(0, (needsPercentage / barDenom) * 100)}%`,
+                }}
+              />
+              <div
+                className="h-full bg-wants transition-all duration-300"
+                style={{
+                  width: `${Math.max(0, (wantsPercentage / barDenom) * 100)}%`,
+                }}
+              />
+              <div
+                className="h-full bg-savings transition-all duration-300"
+                style={{
+                  width: `${Math.max(0, (savingsPercentage / barDenom) * 100)}%`,
+                }}
+              />
+            </div>
+          </div>
+
+          {isLoadingGoal ? (
+            <div className="p-5 space-y-3">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-16 rounded-xl" />
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="divide-y divide-border">
+                {rows.map((row) => (
+                  <div
+                    key={row.id}
+                    className="flex items-center justify-between gap-4 p-4 sm:p-5"
                   >
-                    {updateBudgetGoal.isPending ? "Saving..." : "Save Changes"}
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span
+                        className={cn(
+                          "w-2.5 h-2.5 rounded-full mt-1.5 shrink-0",
+                          row.dotClass
+                        )}
+                      />
+                      <div className="min-w-0">
+                        <Label
+                          htmlFor={row.id}
+                          className="text-sm font-semibold cursor-pointer"
+                        >
+                          {row.label}
+                        </Label>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {row.hint}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="relative w-24 shrink-0">
+                      <Input
+                        id={row.id}
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={row.value}
+                        onChange={(e) => row.onChange(Number(e.target.value))}
+                        className="pr-8 text-right font-mono text-base font-bold h-11 bg-background tabular-nums"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-mono">
+                        %
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="p-4 sm:p-5 border-t border-border flex flex-col sm:flex-row gap-2.5">
+                <Button
+                  onClick={handleSaveBudgetGoal}
+                  disabled={
+                    !hasChanges || !isValidTotal || updateBudgetGoal.isPending
+                  }
+                  className="w-full sm:flex-1"
+                >
+                  {updateBudgetGoal.isPending ? "Saving..." : "Save Changes"}
+                </Button>
+
+                {budgetGoal?.isCustom && (
+                  <Button
+                    variant="outline"
+                    onClick={handleResetToDefaults}
+                    disabled={resetBudgetGoal.isPending}
+                    className="w-full sm:w-auto"
+                  >
+                    <RotateCcw className="h-4 w-4 mr-1.5" />
+                    Reset to Defaults
                   </Button>
-                  
-                  {budgetGoal?.isCustom && (
-                    <Button 
-                      variant="outline"
-                      onClick={handleResetToDefaults}
-                      disabled={resetBudgetGoal.isPending}
-                      className="w-full sm:w-auto h-12"
-                      size="lg"
-                    >
-                      <RotateCcw className="h-4 w-4 mr-2" />
-                      Reset to Defaults
-                    </Button>
-                  )}
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
+                )}
+              </div>
+            </>
+          )}
+        </section>
       </div>
     </div>
   );
 }
-

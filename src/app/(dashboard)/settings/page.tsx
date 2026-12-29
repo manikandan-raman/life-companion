@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   Moon,
@@ -18,19 +18,16 @@ import { useTheme } from "next-themes";
 import { Header } from "@/components/layout/header";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
+
+const emptySubscribe = () => () => {};
 
 export default function SettingsPage() {
   const { user, logout, isLoggingOut } = useAuth();
   const { setTheme, resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  // Only show theme UI after mounting to avoid hydration mismatch
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   const currentTheme = mounted ? resolvedTheme : "dark";
 
@@ -47,172 +44,210 @@ export default function SettingsPage() {
     {
       icon: Target,
       label: "Budget Goals",
-      description: "Customize your 50/30/20 budget allocation",
+      description: "Customize your 50/30/20 allocation",
       href: "/settings/budget-goals",
-      highlight: true,
+      active: true,
     },
     {
       icon: User,
       label: "Profile",
       description: "Manage your account details",
-      href: "#",
+      href: null,
+      active: false,
     },
     {
       icon: Bell,
       label: "Notifications",
       description: "Configure notification preferences",
-      href: "#",
+      href: null,
+      active: false,
     },
     {
       icon: Shield,
       label: "Privacy & Security",
       description: "Manage your privacy settings",
-      href: "#",
+      href: null,
+      active: false,
     },
     {
       icon: HelpCircle,
       label: "Help & Support",
       description: "Get help or send feedback",
-      href: "#",
+      href: null,
+      active: false,
     },
     {
       icon: Info,
       label: "About",
       description: "App version and information",
-      href: "#",
+      href: null,
+      active: false,
     },
   ];
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-background">
       <Header title="Settings" />
 
-      <div className="p-4 md:px-6 space-y-6 max-w-4xl mx-auto">
-        {/* Profile Card */}
-        <Card>
-          <CardContent className="p-3">
-            <div className="flex items-center gap-4">
-              <Avatar className="h-16 w-16">
-                <AvatarFallback className="bg-primary/10 text-primary text-xl">
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
-              <div>
-                <h2 className="text-xl font-semibold">{user?.name}</h2>
-                <p className="text-muted-foreground">{user?.email}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Appearance */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Appearance</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-muted">
-                  {currentTheme === "dark" ? (
-                    <Moon className="h-5 w-5" />
-                  ) : (
-                    <Sun className="h-5 w-5" />
-                  )}
-                </div>
-                <div>
-                  <p className="font-medium">Theme</p>
-                  <p className="text-sm text-muted-foreground">
-                    Currently using {currentTheme === "dark" ? "dark" : "light"}{" "}
-                    theme
+      <div className="px-4 py-5 md:px-6 max-w-5xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* LEFT: Profile, Appearance & Sign Out */}
+          <div className="lg:col-span-5 space-y-4">
+            {/* Profile Card */}
+            <section className="rounded-2xl bg-card border border-border p-5">
+              <div className="flex items-center gap-4 min-w-0">
+                <Avatar className="h-14 w-14 shrink-0 border border-border">
+                  <AvatarFallback className="bg-primary/15 text-primary font-display text-lg font-bold">
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <h2 className="font-display text-lg font-bold truncate">
+                    {user?.name || "User"}
+                  </h2>
+                  <p className="text-sm text-muted-foreground truncate">
+                    {user?.email || ""}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant={currentTheme === "light" ? "default" : "outline"}
-                  size="icon"
-                  className="h-9 w-9"
-                  onClick={() => setTheme("light")}
-                >
-                  <Sun className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant={currentTheme === "dark" ? "default" : "outline"}
-                  size="icon"
-                  className="h-9 w-9"
-                  onClick={() => setTheme("dark")}
-                >
-                  <Moon className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            </section>
 
-        {/* Menu Items */}
-        <Card>
-          <CardContent className="p-0">
-            {menuItems.map((item, index) => (
-              <div key={item.label}>
-                <Link
-                  href={item.href}
-                  className={`w-full flex items-center gap-4 p-4 hover:bg-muted/50 transition-colors text-left ${
-                    item.highlight ? "bg-primary/5" : ""
-                  }`}
+            {/* Appearance Card */}
+            <section className="rounded-2xl bg-card border border-border p-5 space-y-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Appearance
+              </h3>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-secondary shrink-0">
+                    {currentTheme === "dark" ? (
+                      <Moon className="h-4 w-4 text-primary" />
+                    ) : (
+                      <Sun className="h-4 w-4 text-warning" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-medium text-sm">Theme</p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {currentTheme === "dark" ? "OLED Dark" : "Light"} mode
+                    </p>
+                  </div>
+                </div>
+
+                {/* D08 Segmented Theme Switch */}
+                <div className="flex items-center rounded-full bg-secondary border border-border p-0.5 shrink-0">
+                  <button
+                    type="button"
+                    aria-label="Light theme"
+                    aria-pressed={currentTheme === "light"}
+                    onClick={() => setTheme("light")}
+                    className={cn(
+                      "h-8 w-8 rounded-full flex items-center justify-center transition-colors",
+                      currentTheme === "light"
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Sun className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Dark theme"
+                    aria-pressed={currentTheme === "dark"}
+                    onClick={() => setTheme("dark")}
+                    className={cn(
+                      "h-8 w-8 rounded-full flex items-center justify-center transition-colors",
+                      currentTheme === "dark"
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Moon className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* Sign Out */}
+            <section className="rounded-2xl bg-card border border-destructive/25 p-4">
+              <Button
+                variant="destructive"
+                className="w-full"
+                onClick={() => logout()}
+                disabled={isLoggingOut}
+              >
+                <LogOut className="h-4 w-4 mr-2" />
+                {isLoggingOut ? "Signing out..." : "Sign Out"}
+              </Button>
+            </section>
+
+            <p className="hidden lg:block text-center text-xs text-muted-foreground font-mono">
+              MK Digi v1.0.0
+            </p>
+          </div>
+
+          {/* RIGHT: Preferences List */}
+          <section className="lg:col-span-7 rounded-2xl bg-card border border-border overflow-hidden divide-y divide-border">
+            {menuItems.map((item) => {
+              const inner = (
+                <div
+                  className={cn(
+                    "w-full flex items-center gap-3.5 p-4 text-left transition-colors",
+                    item.active
+                      ? "hover:bg-secondary/60"
+                      : "opacity-65 cursor-default"
+                  )}
                 >
                   <div
-                    className={`flex items-center justify-center w-10 h-10 rounded-lg ${
-                      item.highlight ? "bg-primary/10" : "bg-muted"
-                    }`}
+                    className={cn(
+                      "flex items-center justify-center w-9 h-9 rounded-lg shrink-0",
+                      item.active
+                        ? "bg-primary/15 text-primary"
+                        : "bg-secondary text-muted-foreground"
+                    )}
                   >
-                    <item.icon
-                      className={`h-5 w-5 ${
-                        item.highlight
-                          ? "text-primary"
-                          : "text-muted-foreground"
-                      }`}
-                    />
+                    <item.icon className="h-4 w-4" />
                   </div>
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <p
-                      className={`font-medium ${
-                        item.highlight ? "text-primary" : ""
-                      }`}
+                      className={cn(
+                        "font-medium text-sm truncate",
+                        item.active && "text-foreground"
+                      )}
                     >
                       {item.label}
                     </p>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-xs text-muted-foreground truncate mt-0.5">
                       {item.description}
                     </p>
                   </div>
-                  <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                  {item.active ? (
+                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                  ) : (
+                    <Badge
+                      variant="secondary"
+                      className="text-[10px] px-1.5 py-0 h-4 shrink-0"
+                    >
+                      Soon
+                    </Badge>
+                  )}
+                </div>
+              );
+
+              return item.href ? (
+                <Link key={item.label} href={item.href} className="block">
+                  {inner}
                 </Link>
-                {index < menuItems.length - 1 && <Separator />}
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+              ) : (
+                <div key={item.label}>{inner}</div>
+              );
+            })}
+          </section>
 
-        {/* Logout */}
-        <Card className="border-destructive/20">
-          <CardContent className="p-4">
-            <Button
-              variant="destructive"
-              className="w-full"
-              onClick={() => logout()}
-              disabled={isLoggingOut}
-            >
-              <LogOut className="h-4 w-4 mr-2" />
-              {isLoggingOut ? "Signing out..." : "Sign Out"}
-            </Button>
-          </CardContent>
-        </Card>
-
-        {/* Version Info */}
-        <p className="text-center text-sm text-muted-foreground">
-          MK Digi v1.0.0
-        </p>
+          <p className="lg:hidden text-center text-xs text-muted-foreground font-mono pt-1">
+            MK Digi v1.0.0
+          </p>
+        </div>
       </div>
     </div>
   );

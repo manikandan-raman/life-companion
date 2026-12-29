@@ -4,19 +4,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
-  LayoutDashboard,
-  ArrowUpDown,
-  Receipt,
+  Home,
+  History,
+  ReceiptIndianRupee,
   Wallet,
   Settings,
   Plus,
   MoreHorizontal,
-  PieChart,
+  Scale,
   TrendingUp,
   TrendingDown,
-  Tag,
-  BarChart3,
-  FileText,
+  Tags,
+  PieChart,
+  FileChartColumn,
 } from "lucide-react";
 import {
   Sheet,
@@ -29,12 +29,12 @@ import { cn } from "@/lib/utils";
 
 const moreLinks = [
   { href: "/accounts", label: "Accounts", icon: Wallet },
-  { href: "/networth", label: "Net Worth", icon: PieChart },
+  { href: "/networth", label: "Net Worth", icon: Scale },
   { href: "/assets", label: "Assets", icon: TrendingUp },
   { href: "/liabilities", label: "Liabilities", icon: TrendingDown },
-  { href: "/spending", label: "Spending", icon: BarChart3 },
-  { href: "/reports", label: "Reports", icon: FileText },
-  { href: "/categories", label: "Categories", icon: Tag },
+  { href: "/spending", label: "Spending", icon: PieChart },
+  { href: "/reports", label: "Reports", icon: FileChartColumn },
+  { href: "/categories", label: "Categories", icon: Tags },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -68,10 +68,13 @@ export function BottomNav({ onQuickAdd, quickAddOpen = false }: BottomNavProps) 
                 isRouteActive("/") ? "nav-item-active" : "hover:bg-foreground/5"
               )}
             >
-              <LayoutDashboard
+              <Home
+                key={isRouteActive("/") ? "home-active" : "home-idle"}
                 className={cn(
                   "h-5 w-5",
-                  isRouteActive("/") ? "text-primary" : "text-muted-foreground"
+                  isRouteActive("/")
+                    ? "text-primary animate-nav-pop"
+                    : "text-muted-foreground"
                 )}
                 strokeWidth={isRouteActive("/") ? 2.5 : 1.5}
               />
@@ -95,11 +98,12 @@ export function BottomNav({ onQuickAdd, quickAddOpen = false }: BottomNavProps) 
                   : "hover:bg-foreground/5"
               )}
             >
-              <ArrowUpDown
+              <History
+                key={isRouteActive("/transactions") ? "hist-active" : "hist-idle"}
                 className={cn(
                   "h-5 w-5",
                   isRouteActive("/transactions")
-                    ? "text-primary"
+                    ? "text-primary animate-nav-pop"
                     : "text-muted-foreground"
                 )}
                 strokeWidth={isRouteActive("/transactions") ? 2.5 : 1.5}
@@ -144,11 +148,12 @@ export function BottomNav({ onQuickAdd, quickAddOpen = false }: BottomNavProps) 
                   : "hover:bg-foreground/5"
               )}
             >
-              <Receipt
+              <ReceiptIndianRupee
+                key={isRouteActive("/budgets") ? "bud-active" : "bud-idle"}
                 className={cn(
                   "h-5 w-5",
                   isRouteActive("/budgets")
-                    ? "text-primary"
+                    ? "text-primary animate-nav-pop"
                     : "text-muted-foreground"
                 )}
                 strokeWidth={isRouteActive("/budgets") ? 2.5 : 1.5}
@@ -177,9 +182,12 @@ export function BottomNav({ onQuickAdd, quickAddOpen = false }: BottomNavProps) 
               )}
             >
               <MoreHorizontal
+                key={isMoreActive ? "more-active" : "more-idle"}
                 className={cn(
                   "h-5 w-5",
-                  isMoreActive ? "text-primary" : "text-muted-foreground"
+                  isMoreActive
+                    ? "text-primary animate-nav-pop"
+                    : "text-muted-foreground"
                 )}
                 strokeWidth={isMoreActive ? 2.5 : 1.5}
               />
@@ -215,7 +223,7 @@ export function BottomNav({ onQuickAdd, quickAddOpen = false }: BottomNavProps) 
               Navigate to additional MK Digi sections.
             </SheetDescription>
           </SheetHeader>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5 animate-list-stagger">
             {moreLinks.map((item) => {
               const active = isRouteActive(item.href);
               return (
@@ -226,8 +234,8 @@ export function BottomNav({ onQuickAdd, quickAddOpen = false }: BottomNavProps) 
                   className={cn(
                     "flex items-center gap-3 rounded-2xl border p-3.5 transition-colors active:scale-[0.98]",
                     active
-                      ? "border-primary/40 bg-primary/10 text-primary"
-                      : "border-border/50 bg-card hover:bg-accent/50 text-foreground"
+                      ? "border-primary/30 bg-primary/15 text-primary"
+                      : "border-border bg-card hover:bg-secondary/60 text-foreground"
                   )}
                 >
                   <item.icon className="h-5 w-5 shrink-0" />
