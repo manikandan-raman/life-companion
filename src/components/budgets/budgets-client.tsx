@@ -646,6 +646,8 @@ export function BudgetsClient() {
         onOpenChange={(open) => !open && setPayingItem(null)}
         onSubmit={handlePayItem}
         isLoading={payItem.isPending}
+        month={month}
+        year={year}
       />
     </div>
   );

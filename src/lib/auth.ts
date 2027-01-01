@@ -1,6 +1,5 @@
 import { SignJWT, jwtVerify } from "jose";
-import { cookies, headers } from "next/headers";
-import crypto from "crypto";
+import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import type { AuthUser, JWTPayload } from "@/types";
 
@@ -83,83 +82,12 @@ export async function removeAuthCookie(): Promise<void> {
 }
 
 /**
- * Extract a Bearer token from an Authorization header value
- */
-export function extractBearerToken(authHeader: string | null): string | null {
-  if (!authHeader) return null;
-  const match = authHeader.trim().match(/^Bearer\s+(\S+)$/i);
-  return match ? match[1] : null;
-}
-
-/**
- * Constant-time check for the configured API Bearer token (e.g. MUSE_API_TOKEN)
- */
-export function isValidApiToken(
-  received: string | null,
-  expected: string | null | undefined = process.env.MUSE_API_TOKEN
-): boolean {
-  if (!expected || !received) return false;
-  const expectedBuf = Buffer.from(expected, "utf8");
-  const receivedBuf = Buffer.from(received, "utf8");
-  if (expectedBuf.length !== receivedBuf.length) return false;
-  return crypto.timingSafeEqual(expectedBuf, receivedBuf);
-}
-
-/**
- * Get the Bearer token from the Authorization header
- */
-export async function getBearerToken(): Promise<string | null> {
-  const headerStore = await headers();
-  return extractBearerToken(headerStore.get("authorization"));
-}
-
-/**
- * Resolve the configured user for Bearer API token authentication
- */
-async function resolveApiTokenUser(): Promise<JWTPayload | null> {
-  const email = process.env.MUSE_USER_EMAIL?.trim().toLowerCase();
-  if (!email) return null;
-
-  const [{ db, users }, { eq }] = await Promise.all([
-    import("@/db"),
-    import("drizzle-orm"),
-  ]);
-
-  const user = await db.query.users.findFirst({
-    where: eq(users.email, email),
-    columns: {
-      id: true,
-      email: true,
-    },
-  });
-
-  if (!user) return null;
-
-  const now = Math.floor(Date.now() / 1000);
-  return {
-    userId: user.id,
-    email: user.email,
-    iat: now,
-    exp: now + 3600,
-  };
-}
-
-/**
- * Get the current authenticated user from the auth cookie or Bearer API token
+ * Get the current authenticated user from the cookie
  */
 export async function getCurrentUser(): Promise<JWTPayload | null> {
   const token = await getAuthCookie();
-  if (token) {
-    const cookieUser = await verifyToken(token);
-    if (cookieUser) return cookieUser;
-  }
-
-  const bearerToken = await getBearerToken();
-  if (bearerToken && isValidApiToken(bearerToken)) {
-    return resolveApiTokenUser();
-  }
-
-  return null;
+  if (!token) return null;
+  return verifyToken(token);
 }
 
 /**
